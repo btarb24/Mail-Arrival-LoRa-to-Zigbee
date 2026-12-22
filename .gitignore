@@ -1,0 +1,28 @@
+# Build outputs
+*.elf
+*.o
+*.map
+build/
+Debug/
+Release/
+.pio/
+
+# ESP-IDF
+managed_components/
+sdkconfig.old
+
+# Note: *.bin and *.hex are deliberately NOT ignored.
+# Prebuilt test firmware is kept in the repo.
+
+# Editor / OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Range test outputs
+rx-log.csv
+tx-log.csv
+rx-summary.txt
