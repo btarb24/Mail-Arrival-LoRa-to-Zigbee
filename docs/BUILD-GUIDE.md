@@ -130,18 +130,11 @@ The stock Wio-E5 mini's AP2112K regulator alone draws about 55 µA all the time,
 
 ## 8. Mailbox pin map (planned)
 
-| Function | Pin | Circuit |
-|---|---|---|
-| Mailbox door reed | PA0 | 10 MΩ pull-up to 3V3, 10 nF to GND (0.33 µA while door shut) |
-| Package door reed | PB3 | Same |
-| Test-send button | PB13 | (Wio's BOOT button is also on PB13) |
-| Debug slide switch | PB10 | |
-| Sweep-test button | PB15 | |
-| Battery divider | PB4 | See step 7 |
-| LEDs: awake / pending / ack | PA9 / PB9 / PB14 | 3V3 → 1 kΩ → LED → pin (active low) |
-| Buzzer | PA10 | 1 kΩ → 2N3904 base, 100 kΩ base pull-down. Buzzer S to 3V3, − to collector, 1N4148 across the buzzer |
-| Onboard red LED | PB5 | Active low |
-| SWD | PA13, PA14, RST, GND | Leave accessible |
+The pin map and circuits are in [DESIGN.md](DESIGN.md#hardware-pin-labels-as-printed-on-the-wio-e5-mini).
+
+**Buzzer wiring:** S to 3V3, − to the 2N3904's collector.
+
+**SWD:** keep PA13, PA14, RST and GND accessible for reflashing.
 
 **Reed wiring:** add a 100 kΩ series resistor between each reed wire and its pin, with the 10 nF cap on the pin side, and run each reed as a twisted pair with GND (ESD protection).
 
@@ -152,7 +145,7 @@ Avoid PB6/PB7. They're wired to the onboard USB-serial chip.
 ## 9. Next (planned)
 
 1. Repeat the sleep-current check with the reed switches and battery divider fitted (bare board: 1.4 µA; expect about 2.2 µA with both doors shut).
-2. Mailbox firmware: sleep, wake on reed, send, ack, retries, holdoff, abandoned events, buzzer, debug LEDs, adaptive link, sweep.
+2. Mailbox firmware: sleep, wake on reed, send, ack, retries, cooldown, abandoned events, buzzer, LEDs, adaptive link, sweep. See [DESIGN.md](DESIGN.md).
 3. House firmware on the ESP32-C6: drive the stock Wio over UART (its AT port is PB6/PB7, shared with the onboard USB chip, so leave its USB unplugged once wired). Zigbee router with ZHA entities.
 4. Install, commission and run a field sweep.
 5. Kitchen indicator.

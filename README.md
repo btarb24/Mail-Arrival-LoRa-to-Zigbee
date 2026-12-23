@@ -11,7 +11,7 @@ Get a Home Assistant notification when the mail carrier opens the mailbox door o
  ┌──────────────────────┐   LoRa 915 MHz   ┌──────────────────────────────┐   Zigbee   ┌────────────────┐
  │ Wio-E5 mini (STM32WL)│ ───────────────▶ │ Wio-E5 mini (stock AT fw)    │            │ Home Assistant │
  │ reed switches, LEDs, │ ◀─────────────── │      │ UART                  │ ─────────▶ │ (ZHA)          │
- │ buzzer, buttons      │       ack        │ ESP32-C6 (Zigbee router)     │            └────────────────┘
+ │ buzzer, button       │       ack        │ ESP32-C6 (Zigbee router)     │            └────────────────┘
  └──────────────────────┘                  └──────────────────────────────┘
 ```
 
@@ -21,16 +21,13 @@ Get a Home Assistant notification when the mail carrier opens the mailbox door o
 
 ## Features (planned)
 
-- Two doors: **mail** (the mailbox door) and **package** (the hut's building door).
-- Events: opened, closed, and **abandoned** (a door left open over 5 minutes).
-- 15-minute holdoff per door, so repeat openings don't spam notifications.
-- Buzzer chirp about 1 s after a door opens (theft deterrent), plus a low-battery alert.
-- Battery voltage reporting, aiming for many years on one LS14250 (1/2 AA lithium) cell.
-- **Adaptive link:** the house keeps RSSI/SNR history and tells the mailbox, in each ack, to adjust TX power or spreading factor. SF changes use a handshake with a timed fallback.
-- Built-in range sweep test, triggered from a button or from Home Assistant.
-- Home Assistant controls: run sweep at next wake, auto-SF and auto-power on/off, static SF and power.
-- Mailbox debug mode (slide switch): LEDs for awake, payload pending and ack, a test-send button, and a status button.
-- Goal: never bring either unit back to the desk to reflash.
+- **Two doors:** the mailbox door and the package (hut) door, each with opened, closed and abandoned events.
+- **Configurable from Home Assistant:** new settings reach the mailbox inside the ack to its next message.
+- **One "wake and fetch" button** on the enclosure, to pull pending settings right away.
+- **Theft deterrents:** a buzzer, and a red LED in a dummy camera.
+- **Signed packets**, so stray or forged radio messages are ignored.
+
+See [docs/DESIGN.md](docs/DESIGN.md) for the full feature list, pin map, packet format and Home Assistant entities.
 
 ## Hardware
 
@@ -44,15 +41,16 @@ Get a Home Assistant notification when the mail carrier opens the mailbox door o
 | GS1010FL diode | Replaces the Wio's USB OR-ing diode D10 |
 | 2× TDK FK22X5R0J107M 100 µF ceramic | Battery-side bulk for TX bursts |
 | 2× reed switches, 10 MΩ resistors, 10 nF caps | Door sensing |
-| Active buzzer module, LEDs, buttons, slide switch | UI |
+| Active buzzer module, LEDs, one button | UI |
 
-See [docs/BUILD-GUIDE.md](docs/BUILD-GUIDE.md) for the board mod, pin map and every step so far.
+See [docs/BUILD-GUIDE.md](docs/BUILD-GUIDE.md) for the board mod and every step so far, and [docs/DESIGN.md](docs/DESIGN.md) for the pin map.
 
 ## Repository layout
 
 | Path | What |
 |---|---|
 | `docs/BUILD-GUIDE.md` | Full build log, step by step, so you can reproduce it |
+| `docs/DESIGN.md` | Features, packet format and Home Assistant entities |
 | `Wio test scripts for stock firmware/` | PowerShell scripts for bench and range tests between two stock Wio-E5 minis |
 | `Wio firmware/blink-test/` | Tiny bare-metal LED blink used to prove the SWD flashing chain |
 | `Wio firmware/sleep-test/` | Sleep-current test (Stop2 forever) for measuring battery draw |
