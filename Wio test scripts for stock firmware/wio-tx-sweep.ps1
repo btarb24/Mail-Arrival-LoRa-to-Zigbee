@@ -1,5 +1,7 @@
 <#
-  Wio-E5 SF + power sweep TRANSMITTER (desktop). Pair with wio-rx-sweep.ps1 on the laptop.
+  Wio-E5 SF + power sweep TRANSMITTER. Pair with wio-rx-sweep.ps1 on the other machine.
+  Either machine can be either end. In the sweep we ran, the transmitter was at the hut
+  and the receiver was at the house.
 
   First it sends sync beacons for 5 s (SF9) announcing when the sweep starts, so the
   receiver can line up its schedule without the PC clocks having to match.

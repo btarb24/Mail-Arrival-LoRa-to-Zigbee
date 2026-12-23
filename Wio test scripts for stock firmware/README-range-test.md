@@ -6,11 +6,14 @@ The receiver waits for one, then both switch spreading factor on the same schedu
 one SF per 60 s slot (SF7, SF8, SF9, repeating). The PC clocks don't need to match.
 The transmitter only sends between second 4 and 56 of each slot.
 
-Copy all three .ps1 files (wio-common.ps1 too) to both PCs, in the same folder. Close Termite.
+Copy wio-common.ps1, wio-rx-sweep.ps1 and wio-tx-sweep.ps1 to both PCs, in the same folder. Close Termite.
 
-Laptop at the hut (receiver), start FIRST (it waits for the beacon):
+Either machine can be either end. In the sweep we ran, the transmitter was at the hut
+and the receiver was at the house.
+
+Receiver, start FIRST (it waits for the beacon):
   powershell -ExecutionPolicy Bypass -File .\wio-rx-sweep.ps1
-Desktop (transmitter), start within a minute or so after:
+Transmitter, start within a minute or so after:
   powershell -ExecutionPolicy Bypass -File .\wio-tx-sweep.ps1
 
 Both stop by themselves after about 15 minutes (5 full SF cycles) and print a summary.

@@ -1,5 +1,7 @@
 <#
-  Wio-E5 SF + power sweep RECEIVER (laptop at the hut). Pair with wio-tx-sweep.ps1 on the desktop.
+  Wio-E5 SF + power sweep RECEIVER. Pair with wio-tx-sweep.ps1 on the other machine.
+  Either machine can be either end. In the sweep we ran, the receiver was at the house
+  and the transmitter was at the hut.
 
   Waits for the transmitter's sync beacons (SF9), then switches spreading factor on the
   same schedule as the transmitter,
