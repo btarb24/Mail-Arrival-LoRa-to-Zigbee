@@ -97,7 +97,7 @@ Power the Wio from its own USB. After the regulator mod in step 7, **never** fee
 - Unplug USB, plug it back in, and reconnect. `Data read successfully` should appear, and the flash reads all `FF`.
 
 **Flash the blink test:**
-1. Go to **Erasing & Programming** and choose [`firmware/blink-test/wio-blink-test.hex`](../firmware/blink-test/).
+1. Go to **Erasing & Programming** and choose [`Wio firmware/blink-test/wio-blink-test.hex`](../Wio%20firmware/blink-test/).
 2. Tick **Verify programming** and **Run after programming**, then click **Start Programming**.
 3. Unplug USB and plug it back in.
 
@@ -107,7 +107,7 @@ Power the Wio from its own USB. After the regulator mod in step 7, **never** fee
 
 With the blink test running and USB unplugged, power the Wio from a cell on the + / − pads with the meter in series. Expect a few mA. This is your "before" number.
 
-## 7. Low-power board mod (planned)
+## 7. Low-power board mod (done)
 
 The stock Wio-E5 mini's AP2112K regulator alone draws about 55 µA all the time, about 30–50× everything else asleep combined. That would cut an LS14250's life to about 2 years. The mod:
 
@@ -120,8 +120,13 @@ The stock Wio-E5 mini's AP2112K regulator alone draws about 55 µA all the time,
 - **Bulk capacitors:** 2× 100 µF leaded ceramic (TDK FK22X5R0J107M, 5 mm lead spacing) across battery + and − on the perfboard. They go on the regulator's **input** side, because the TPS7A02's output cap must be 1–22 µF, and the board already has about 15 µF there.
 - **Battery measurement:** 10 MΩ / 10 MΩ divider plus 10 nF from the battery to PB4 (about 0.18 µA). Calibrate once against a meter.
 - **Coating:** after testing, coat the board with clear acrylic (Krylon) or nail polish against hut humidity.
+- **Sleep current:** flash [`Wio firmware/sleep-test/`](../Wio%20firmware/sleep-test/) and measure on battery (see its README). Result: **1.4 µA** on an LS14250 reading 3.67 V, with brief dips to about 0.5 µA (Brymen BM235). This is the bare board, before the reed switches and battery divider are added.
 
 **Re-check after the mod:** on battery, the blink test still runs, and 3V3 reads about 3.3 V.
+
+**Finding VIN:** it has no labeled test point. It's the new regulator's pin 1 (left leg of the 3-leg side) or the GS1010FL's striped end. You can skip probing the tiny legs while the board is powered, and measure 3V3 at the header instead.
+
+**Result:** both parts swapped with hot air removal and an iron for fitting. USB power: 3V3 = 3.304 V, blink test runs, nothing warm. Pin checks unpowered: 3V3↔GND and VIN↔GND read OL; diode 0.52 V forward in circuit.
 
 ## 8. Mailbox pin map (planned)
 
@@ -138,13 +143,15 @@ The stock Wio-E5 mini's AP2112K regulator alone draws about 55 µA all the time,
 | Onboard red LED | PB5 | Active low |
 | SWD | PA13, PA14, RST, GND | Leave accessible |
 
+**Reed wiring:** add a 100 kΩ series resistor between each reed wire and its pin, with the 10 nF cap on the pin side, and run each reed as a twisted pair with GND (ESD protection).
+
 Avoid PB6/PB7. They're wired to the onboard USB-serial chip.
 
 **Battery estimate (target):** about 35–40 mAh per year with the mod. By capacity alone, 1.1 Ah would last decades, so in practice the cell's shelf life (aging and passivation) is the limit, around 10 years.
 
 ## 9. Next (planned)
 
-1. Sleep-current check after the mod (target 1–2 µA).
+1. Repeat the sleep-current check with the reed switches and battery divider fitted (bare board: 1.4 µA; expect about 2.2 µA with both doors shut).
 2. Mailbox firmware: sleep, wake on reed, send, ack, retries, holdoff, abandoned events, buzzer, debug LEDs, adaptive link, sweep.
 3. House firmware on the ESP32-C6: drive the stock Wio over UART (its AT port is PB6/PB7, shared with the onboard USB chip, so leave its USB unplugged once wired). Zigbee router with ZHA entities.
 4. Install, commission and run a field sweep.

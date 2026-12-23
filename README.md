@@ -2,7 +2,7 @@
 
 Get a Home Assistant notification when the mail carrier opens the mailbox door or the package door of a roadside mailbox hut, about 1/4 mile from the house through forest.
 
-> Status: **work in progress.** Radio range is proven and the programming chain works. Next: the low-power board mod, then the mailbox firmware.
+> Status: **work in progress.** Radio range is proven, the programming chain works and the low-power board mod is done, with a measured sleep current of 1.4 µA. Next: the mailbox firmware.
 
 ## How it works
 
@@ -15,7 +15,7 @@ Get a Home Assistant notification when the mail carrier opens the mailbox door o
  └──────────────────────┘                  └──────────────────────────────┘
 ```
 
-- **Mailbox unit:** a Seeed Wio-E5 mini running custom firmware. It's designed to sleep at about 1–2 µA (to be measured) and wakes when a door reed switch changes. It sends a tiny LoRa packet and retries, raising power, until the house acks.
+- **Mailbox unit:** a Seeed Wio-E5 mini running custom firmware. It's designed to sleep at about 1–2 µA (the bare board measured 1.4 µA) and wakes when a door reed switch changes. It sends a tiny LoRa packet and retries, raising power, until the house acks.
 - **House unit:** a second Wio-E5 mini on Seeed's factory AT firmware does the radio work. An ESP32-C6 drives it over UART and appears in Home Assistant as a Zigbee device.
 - **Kitchen indicator (later):** a small Zigbee box with Mail and Package LEDs, a beep and a clear button.
 
@@ -54,9 +54,10 @@ See [docs/BUILD-GUIDE.md](docs/BUILD-GUIDE.md) for the board mod, pin map and ev
 |---|---|
 | `docs/BUILD-GUIDE.md` | Full build log, step by step, so you can reproduce it |
 | `Wio test scripts for stock firmware/` | PowerShell scripts for bench and range tests between two stock Wio-E5 minis |
-| `firmware/blink-test/` | Tiny bare-metal LED blink used to prove the SWD flashing chain |
-| `firmware/mailbox/` | Mailbox firmware (coming) |
-| `firmware/house-esp32c6/` | House Zigbee firmware (coming) |
+| `Wio firmware/blink-test/` | Tiny bare-metal LED blink used to prove the SWD flashing chain |
+| `Wio firmware/sleep-test/` | Sleep-current test (Stop2 forever) for measuring battery draw |
+| `Wio firmware/mailbox/` | Mailbox firmware (coming) |
+| `ESP32 firmware/` | House Zigbee firmware (coming) |
 
 ## Range results so far
 
