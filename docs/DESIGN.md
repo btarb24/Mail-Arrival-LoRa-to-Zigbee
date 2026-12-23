@@ -13,9 +13,9 @@ The agreed design for the firmware on both ends. Both ends are always flashed to
 | Battery voltage | A4 (PB4) | 10 MΩ / 10 MΩ divider + 10 nF |
 | "Wake and fetch" button | Tx1 (PC1) | To GND, internal pull-up, mounted on the enclosure |
 | USB detect | SDA (PA15) | 100 kΩ from 5V, 100 kΩ to GND. Turns on serial logging |
-| LED 1, yellow: awake / transmitting | D9 (PA9) | 1 kΩ |
-| LED 2, green: ack received | NSS (PB9) | 1 kΩ |
-| Camera LED, red, in the dummy camera | D10 (PB10) | 470 Ω on the board, leads exit the enclosure |
+| LED 1, yellow: awake / transmitting | D9 (PA9) | 1 kΩ, pin → resistor → LED → GND (active high) |
+| LED 2, green: ack received | NSS (PB9) | 1 kΩ, pin → resistor → LED → GND (active high) |
+| Camera LED, red, in the dummy camera | D10 (PB10) | 470 Ω on the board, pin → resistor → LED → GND (active high), leads exit the enclosure |
 | Buzzer | MOSI (PA10) | 2N3904, 1 kΩ base, 100 kΩ pull-down, 1N4148 across the buzzer |
 | Battery | + / − pads | LS14250, 2× 100 µF ceramic across it |
 
@@ -40,6 +40,16 @@ Not used: the onboard BOOT and RESET buttons (the enclosure is sealed), a debug 
   - Default SF9, starting at 14 dBm and ramping on retries up to the max power.
   - Auto-SF and auto-power are run from the house.
   - An SF change uses a handshake with fallback to SF9.
+
+## Defaults (first boot, until the house sends a config)
+
+- Cooldown: 15 min per door
+- Abandoned timer: 5 min
+- Stay-awake / LED time: 10 s
+- Camera LED max-on: 10 min
+- Check-in: every 24 h
+- Link: SF9, starting power 14 dBm, max power 22 dBm, 6 retries, auto-SF and auto-power on
+- Buzzer: chirp on the package door after 1 s
 
 ## Packet format
 
@@ -87,6 +97,10 @@ Every packet ends with a 4-byte AES-CMAC signature using a shared key. A packet 
 4. Home Assistant's config status changes from Pending to Applied.
 
 **Duplicates:** the house acks a retry it has already seen, but doesn't raise a second event.
+
+**After a reboot or battery change:** the sequence number restarts. When the house receives a boot message (type 4), it clears its duplicate check.
+
+**Replays:** the signature blocks forged packets, not replayed real ones. That's limited because the mailbox only accepts an ack for the message it just sent, and the house ignores old sequence numbers. The worst case is a stale config or event, which is acceptable here.
 
 ## Home Assistant (ZHA) entities
 
