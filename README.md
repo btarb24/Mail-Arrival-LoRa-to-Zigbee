@@ -41,7 +41,7 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the full feature list, pin map, packet 
 | GS1010FL diode | Replaces the Wio's USB OR-ing diode D10 |
 | 2× TDK FK22X5R0J107M 100 µF ceramic | Battery-side bulk for TX bursts |
 | 2× reed switches, 10 MΩ resistors, 10 nF caps | Door sensing |
-| Active buzzer module, LEDs, one button | UI |
+| Active buzzer module, LEDs, three buttons (wake and fetch, mail collected, packages collected) | UI |
 
 See [docs/BUILD-GUIDE.md](docs/BUILD-GUIDE.md) for the board mod and every step so far, and [docs/DESIGN.md](docs/DESIGN.md) for the pin map.
 
@@ -51,6 +51,8 @@ See [docs/BUILD-GUIDE.md](docs/BUILD-GUIDE.md) for the board mod and every step 
 |---|---|
 | `docs/BUILD-GUIDE.md` | Full build log, step by step, so you can reproduce it |
 | `docs/DESIGN.md` | Features, packet format and Home Assistant entities |
+| `docs/MAINTENANCE.md` | Battery changes, reflashing, expected readings and fault finding for the mailbox unit |
+| `hardware/` | Mailbox board: schematic, hole map, build checklist, parts list and Fritzing file |
 | `Wio test scripts for stock firmware/` | PowerShell scripts for bench and range tests between two stock Wio-E5 minis |
 | `Wio firmware/blink-test/` | Tiny bare-metal LED blink used to prove the SWD flashing chain |
 | `Wio firmware/sleep-test/` | Sleep-current test (Stop2 forever) for measuring battery draw |

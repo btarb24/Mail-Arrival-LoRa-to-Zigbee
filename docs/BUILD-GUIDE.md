@@ -18,7 +18,7 @@ Everything done so far, in order, so the project can be rebuilt from scratch. St
 - Full-length male headers on both Wio-E5 minis (12 pins per side), with the plastic spacer on the bottom of the board and soldered from the top.
 - A 2-pin header on the mailbox Wio's **+ / −** battery pads near the USB connector. Leave the house Wio's pads empty.
 - Headers on the ESP32-C6 if it didn't come with them.
-- Female sockets on the mailbox perfboard so the Wio can be pulled out.
+- Mailbox perfboard: the Wio is soldered straight in, last, with no sockets. Push-on contacts can corrode over ten years in a damp, unheated hut. It's very hard to remove afterwards, so finish steps 5 to 7 and test it first.
 
 ## 2. Check the reed switches
 
@@ -118,7 +118,7 @@ The stock Wio-E5 mini's AP2112K regulator alone draws about 55 µA all the time,
 
 - **Battery:** stays on the + / − pads. The onboard P-FET keeps USB from back-charging it (never charge a lithium thionyl chloride cell).
 - **Bulk capacitors:** 2× 100 µF leaded ceramic (TDK FK22X5R0J107M, 5 mm lead spacing) across battery + and − on the perfboard. They go on the regulator's **input** side, because the TPS7A02's output cap must be 1–22 µF, and the board already has about 15 µF there.
-- **Battery measurement:** 10 MΩ / 10 MΩ divider plus 10 nF from the battery to PB4 (about 0.18 µA). Calibrate once against a meter.
+- **Battery measurement:** 10 MΩ / 10 MΩ divider plus 10 nF from the battery to A4 (PB4, ADC_IN3), about 0.18 µA. Calibrate once against a meter.
 - **Coating:** after testing, coat the board with clear acrylic (Krylon) or nail polish against hut humidity.
 - **Sleep current:** flash [`Wio firmware/sleep-test/`](../Wio%20firmware/sleep-test/) and measure on battery (see its README). Result: **1.4 µA** on an LS14250 reading 3.67 V, with brief dips to about 0.5 µA (Brymen BM235). This is the bare board, before the reed switches and battery divider are added.
 
@@ -128,24 +128,35 @@ The stock Wio-E5 mini's AP2112K regulator alone draws about 55 µA all the time,
 
 **Result:** both parts swapped with hot air removal and an iron for fitting. USB power: 3V3 = 3.304 V, blink test runs, nothing warm. Pin checks unpowered: 3V3↔GND and VIN↔GND read OL; diode 0.52 V forward in circuit.
 
-## 8. Mailbox pin map (planned)
+## 8. Mailbox perfboard (planned)
 
-The pin map and circuits are in [DESIGN.md](DESIGN.md#hardware-pin-labels-as-printed-on-the-wio-e5-mini).
+Build it from the files in [`Hardware schematics/`](../Hardware%20schematics/):
+- [Hole-to-hole checklist](../Hardware%20schematics/mailbox-hole-to-hole-checklist.md): every part, joint and wire, plus the meter checks to do before power
+- [Hole map](../Hardware%20schematics/mailbox-hole-map.png)
+- [Schematic](../Hardware%20schematics/mailbox-schematic.svg)
+- [Parts list](../Hardware%20schematics/mailbox-parts-list.md)
 
-**Buzzer wiring:** S to 3V3, − to the 2N3904's collector.
+**Main points:**
+- The Wio is soldered straight to the perfboard, last. Its pin rows go in rows **21 and 28**. The Fritzing file draws them at 20 and 28, because its Wio part is one hole too tall. Dry-fit first.
+- Wires to the Wio are soldered to its pin stubs on the copper side: wrap the bare end around the stub, or land it in the next hole and bridge it.
+- The 4-pin reflash header goes in row 19, just clear of the Wio's edge.
 
-**SWD:** keep PA13, PA14, RST and GND accessible for reflashing.
+The pin map is in [DESIGN.md](DESIGN.md#hardware-pin-labels-as-printed-on-the-wio-e5-mini).
 
-**Reed wiring:** add a 100 kΩ series resistor between each reed wire and its pin, with the 10 nF cap on the pin side, and run each reed as a twisted pair with GND (ESD protection).
+**Buzzer wiring (KY-012):** S to 3V3, − to the 2N3904's collector, middle pin empty. Peel the sticker off for full volume.
 
-Avoid PB6/PB7. They're wired to the onboard USB-serial chip.
+**SWD:** DIO (PA13), DLK (PA14), RST and GND go to the header in row 19.
+
+**Reed and "collected" button wiring:** add a 100 kΩ series resistor between each wire and its pin, with the 10 nF cap on the pin side, and run each one as a twisted pair with GND (ESD protection).
+
+Avoid PB6/PB7 (TX/RX), which are wired to the onboard USB-serial chip, and SDA/SCL, which have 4.7 kΩ pull-ups on the Wio that waste battery.
 
 **Battery estimate (target):** about 35–40 mAh per year with the mod. By capacity alone, 1.1 Ah would last decades, so in practice the cell's shelf life (aging and passivation) is the limit, around 10 years.
 
 ## 9. Next (planned)
 
-1. Repeat the sleep-current check with the reed switches and battery divider fitted (bare board: 1.4 µA; expect about 2.2 µA with both doors shut).
-2. Mailbox firmware: sleep, wake on reed, send, ack, retries, cooldown, abandoned events, buzzer, LEDs, adaptive link, sweep. See [DESIGN.md](DESIGN.md).
+1. Build the perfboard (step 8), then repeat the sleep-current check with the reed switches and battery divider fitted (bare board: 1.4 µA; expect about 2.2 µA with both doors shut).
+2. Mailbox firmware: sleep, wake on reed, send, ack, retries, cooldown, abandoned events, "collected" buttons, buzzer, LEDs, adaptive link, sweep. See [DESIGN.md](DESIGN.md).
 3. House firmware on the ESP32-C6: drive the stock Wio over UART (its AT port is PB6/PB7, shared with the onboard USB chip, so leave its USB unplugged once wired). Zigbee router with ZHA entities.
 4. Install, commission and run a field sweep.
 5. Kitchen indicator.
