@@ -2,6 +2,16 @@
 *.elf
 *.o
 *.map
+Wio firmware/mailbox/test/sim
+
+# ST libraries cloned for building
+Wio firmware/stm32wlxx_hal_driver/
+Wio firmware/cmsis_device_wl/
+Wio firmware/cmsis_core/
+
+# Secret radio key
+*.key
+hut-log.txt
 build/
 Debug/
 Release/
