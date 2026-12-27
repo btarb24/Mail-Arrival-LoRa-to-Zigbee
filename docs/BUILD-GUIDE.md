@@ -155,7 +155,7 @@ Avoid PB6/PB7 (TX/RX), which are wired to the onboard USB-serial chip, and SDA/S
 
 ## 9. Next (planned)
 
-1. Build the perfboard (step 8), then repeat the sleep-current check with the reed switches and battery divider fitted (bare board: 1.4 µA; expect about 2.2 µA with both doors shut).
+1. Build the perfboard (step 8), then repeat the sleep-current check with the reed switches and battery divider fitted (bare board: 1.4 µA; breadboard prototype with the final firmware: 3.0 to 3.1 µA; expect about the same).
 2. Mailbox firmware: sleep, wake on reed, send, ack, retries, cooldown, abandoned events, "collected" buttons, buzzer, LEDs, adaptive link, sweep. See [DESIGN.md](DESIGN.md).
 3. House firmware on the ESP32-C6: drive the stock Wio over UART (its AT port is PB6/PB7, shared with the onboard USB chip, so leave its USB unplugged once wired). Zigbee router with ZHA entities.
 4. Install, commission and run a field sweep.

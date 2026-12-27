@@ -85,8 +85,10 @@ Plug in USB and open its serial port at 115200 baud. The unit notices USB by its
 | Battery | About 3.6 to 3.7 V (3.67 V when new) |
 | 3V3 pin to GND | About 3.3 V |
 | 5V pin to GND | About 5.07 V with USB in, near 0 without |
+| Lowest battery voltage while sending, room temperature | Above 3.0 V. Breadboard prototype, 27 December 2026: 3.18 V on a normal package door opening, 3.08 V at full power with the buzzer and camera LED running. Not measured in the cold |
 | Sleep current, bare Wio | 1.4 µA (measured December 2026) |
-| Sleep current, finished board, both doors shut | About 2.2 µA (calculated). Measured: ________ |
+| Sleep current, breadboard prototype with the final firmware | 3.0 to 3.1 µA (measured 27 December 2026, 71 °F, 35% humidity) |
+| Sleep current, finished board, both doors shut | About 3 µA. Measured: ________ |
 | Rx1, Tx1, Rx2 or Tx2 to GND: door open or button not pressed | About **1.6 V** on a typical 10 MΩ meter. The real voltage is 3.3 V, but the meter pulls it down |
 | The same pins: door shut or button pressed | Near 0 V |
 | A4 to GND | About **1.2 V** on a typical 10 MΩ meter (really about 1.8 V) |
@@ -117,7 +119,7 @@ You need an ST-Link V2, STM32CubeProgrammer, a USB-C cable, and `wio-mailbox.hex
 | Door always "open" | Broken wire, or the magnet has moved away from the reed |
 | Door always "closed" | Shorted cable, or a reed stuck closed |
 | Random door events | Damp or a worn cable. Clean, dry and recoat around the 10 MΩ resistors |
-| Battery died early | Measure the sleep current. If it's well above 2 to 3 µA, look for damp or flux residue, anything wired to SDA or SCL, or a replacement Wio without the regulator swap |
+| Battery died early | Measure the sleep current. If it's well above 3 µA, look for damp or flux residue, anything wired to SDA or SCL, or a replacement Wio without the regulator swap |
 | Battery reading is wrong | Compare with a meter across the holder's contacts. Check R31, R32, C18 and the wire to A4 for damp or a bad joint |
 | ST-Link won't connect | USB power on, wires in the right order, then the RESET button trick above. Try a few times, since the timing matters |
 | Everything restarts when sending | Weak cell, dirty or loose holder contacts, or a cracked joint on C1 or C6 (100 µF) |
