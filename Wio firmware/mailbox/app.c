@@ -58,13 +58,14 @@ static struct { bool pending; uint32_t at; } deb[IN_COUNT];
 static uint8_t stable;
 
 static struct {
-    uint32_t opened_at, cool_at, end_at;
+    uint32_t opened_at, abandon_from, cool_at, end_at;
     bool cooling, collected, ending, abandoned;
 } dr[2];
 
 static struct {
-    uint8_t state, attempt, n_main, n_total, sf, sent_doors, fails;
+    uint8_t state, attempt, n_main, n_total, sf, told, told_seq, fails;   /* told: door bits in any try of message told_seq */
     int8_t dbm;
+    bool offline;                   /* a whole round went unanswered, and nothing was acked since */
     uint32_t at, hard, next_at;     /* at: this state's deadline */
     uint16_t mv;
     int8_t temp;
@@ -81,6 +82,9 @@ static bool cam_done;
 static bool due(uint32_t t) { return (int32_t)(now - t) >= 0; }
 static void need(uint32_t t) { if ((int32_t)(t - nxt) < 0) nxt = t; }
 static bool linked_busy(void) { return lk.state != L_IDLE; }
+static bool no_answer(void) {                /* offline, or at least one try has just failed */
+    return lk.offline || (lk.attempt && (lk.state == L_TX || lk.state == L_ACK || lk.state == L_GAP));
+}
 
 static uint32_t checksum(const retained_t *r) {
     const uint8_t *p = (const uint8_t *)r;
@@ -184,15 +188,22 @@ static void q_make_room(void) {              /* only after a long outage: drop t
     q_remove(i);
 }
 
-/* "Opened" and "collected" make everything queued earlier about that door pointless. */
-static bool clears_door(uint8_t type, uint8_t event) { return type == M_COLLECTED || (type == M_DOOR && event == EV_OPENED); }
-static void q_clear_door(uint8_t door) {
-    for (uint8_t i = R->qn; i-- > 0;)
-        if (R->q[i].door == door && !in_flight(i)) q_remove(i);
+/* Does a newer message about the same door make an older one pointless?
+   Opened and collected replace everything, closed replaces abandoned, abandoned replaces nothing.
+   A repeat of the same event (possible after a reset) also replaces the first one. */
+static bool replaces(const msg_t *new, const msg_t *old) {
+    if (!new->door || new->door != old->door) return false;
+    if (new->type == M_COLLECTED || new->event == EV_OPENED) return true;
+    return old->type == M_DOOR && (old->event == new->event || (new->event == EV_CLOSED && old->event == EV_ABANDONED));
 }
-static bool superseded(void) {               /* did a newer message make q[0] pointless? */
-    for (uint8_t i = 1; i < R->qn; i++)
-        if (R->q[0].door && R->q[i].door == R->q[0].door && clears_door(R->q[i].type, R->q[i].event)) return true;
+
+static void q_clean(const msg_t *new) {
+    for (uint8_t i = R->qn; i-- > 0;)
+        if (replaces(new, &R->q[i]) && !in_flight(i)) q_remove(i);
+}
+static bool q_replaced(uint8_t i) {          /* by something queued while it was being sent */
+    for (uint8_t j = i + 1; j < R->qn; j++)
+        if (replaces(&R->q[j], &R->q[i])) return true;
     return false;
 }
 
@@ -211,9 +222,9 @@ static bool enqueue(uint8_t type, uint8_t door, uint8_t event, uint8_t phase, bo
     if (type != M_DOOR && type != M_COLLECTED)
         for (uint8_t i = 0; i < R->qn; i++)
             if (R->q[i].type == type && R->q[i].phase == phase && !in_flight(i)) return true;
-    if (clears_door(type, event)) q_clear_door(door);
-    if (R->qn == QMAX) q_make_room();
     msg_t m = {.type = type, .door = door, .event = event, .phase = phase, .seq = ++R->seq, .tries = 0};
+    q_clean(&m);
+    if (R->qn == QMAX) q_make_room();
     if (type == M_BOOT && !linked_busy()) {
         memmove(&R->q[1], &R->q[0], R->qn * sizeof(msg_t));
         R->q[0] = m;
@@ -247,11 +258,13 @@ static void door_changed(uint8_t d, bool open) {
     uint8_t bit = 1u << d;
     if (open) {
         R->doors |= bit;
-        dr[d].opened_at = now;
+        dr[d].opened_at = dr[d].abandon_from = now;
         dr[d].abandoned = false;
         if (d == 1) cam_done = false;
         if (R->cfg.buzzer & bit) buzz(R->cfg.buzzer >> 5, ((R->cfg.buzzer >> 2) & 7) * SEC(1) / 2);
-        if (cooling(d)) {
+        /* The cooldown only spares the house, so it's off while the house isn't answering.
+           The 10 s after "collected" still count: a bounce there would look like new mail. */
+        if (cooling(d) && (dr[d].ending || !no_answer())) {
             R->reported &= ~bit;
             plat_log("%s door opened, in cooldown, not sent", DOOR[d]);
             if (R->cfg.stay_s && led.state == LED_OFF) blip();
@@ -281,8 +294,11 @@ static void input_changed(uint8_t i, bool active) {
         uint8_t d = (1u << i) == IN_PKG_BTN;
         if (!active) break;
         enqueue(M_COLLECTED, d + 1, 0, 0, true);
-        if (R->doors & (1u << d)) dr[d].collected = true;        /* cooldown ends when it closes */
-        else end_cooldown(d);
+        if (R->doors & (1u << d)) {
+            dr[d].collected = true;          /* cooldown ends when it closes */
+            dr[d].abandon_from = now;        /* someone is here, so start that timer again */
+            dr[d].abandoned = false;
+        } else end_cooldown(d);
         break; }
     case IN_WAKE_BTN: if (active) enqueue(M_FETCH, 0, 0, 0, true); break;
     }
@@ -306,7 +322,7 @@ static void timers_poll(void) {
     for (uint8_t d = 0; d < 2; d++) {
         (void)cooling(d);
         if ((R->doors >> d & 1) && !dr[d].abandoned && R->cfg.abandoned_min) {
-            uint32_t t = dr[d].opened_at + MIN(R->cfg.abandoned_min);
+            uint32_t t = dr[d].abandon_from + MIN(R->cfg.abandoned_min);
             if (due(t)) {
                 dr[d].abandoned = true;
                 R->reported |= 1u << d;
@@ -346,7 +362,9 @@ static void start_try(void) {
     if (dbm > R->cfg.max_dbm || lk.fails || fallback) dbm = R->cfg.max_dbm;
     lk.dbm = (int8_t)dbm;
     lk.sf = fallback ? HOME_SF : R->link_sf;
-    lk.sent_doors = R->doors;
+    if (!m->tries || m->seq != lk.told_seq) lk.told = 0;
+    lk.told_seq = m->seq;
+    lk.told |= R->doors;                     /* the house may have heard an earlier try, not this one */
     build(p, m->type, m->seq, m->tries, R->doors | (m->door << 2) | (m->event << 4) | (m->phase << 6), lk.dbm);
     plat_log("send %s seq %u try %u SF%u %d dBm", TYPE[m->type], m->seq, m->tries + 1, lk.sf, lk.dbm);
     if (m->tries < 255) m->tries++;
@@ -370,8 +388,9 @@ static void round_failed(void) {
     lk.state = L_IDLE;
     lk.next_at = now + MIN(WAIT_MIN[lk.fails < 5 ? lk.fails : 4]);
     if (lk.fails < 255) lk.fails++;
+    lk.offline = true;
     plat_log("no answer from the house, next round in %lu s", (unsigned long)((lk.next_at - now) / 1024));
-    if (m->type == M_FETCH || m->type == M_SWEEP || superseded()) q_remove(0);   /* pointless later on */
+    if (m->type == M_FETCH || m->type == M_SWEEP || q_replaced(0)) q_remove(0);   /* pointless later on */
     led_result(false);
 }
 
@@ -439,6 +458,7 @@ void app_on_rx(const uint8_t *p, uint8_t len, int16_t rssi, int8_t snr4) {
     plat_radio_sleep();
     lk.state = L_IDLE;
     lk.fails = 0;
+    lk.offline = false;
     lk.next_at = now + MS(300);              /* the house needs a moment to listen again */
     q_remove(0);
     R->resets = 0;
@@ -447,13 +467,11 @@ void app_on_rx(const uint8_t *p, uint8_t len, int16_t rssi, int8_t snr4) {
     if (lk.sf != R->link_sf) { R->link_sf = lk.sf; plat_log("staying on SF%u", lk.sf); }
     led_result(true);
 
-    /* A door that closed while an "open" packet was in the air: tell the house. */
-    R->house_open = lk.sent_doors;
-    for (uint8_t d = 0; d < 2; d++) {
-        bool queued = false;
-        for (uint8_t i = 0; i < R->qn; i++) queued |= R->q[i].type == M_DOOR && R->q[i].door == d + 1;
-        if ((R->house_open & ~R->doors & (1u << d)) && !queued) enqueue(M_DOOR, d + 1, EV_CLOSED, 0, false);
-    }
+    /* A door that closed while the last packet was in the air: tell the house.
+       If more is waiting, that will carry the door states anyway. */
+    R->house_open = lk.told;
+    for (uint8_t d = 0; d < 2; d++)
+        if (!R->qn && (R->house_open & ~R->doors & (1u << d))) enqueue(M_DOOR, d + 1, EV_CLOSED, 0, false);
 
     if (cfg) {
         apply_config(p);
@@ -528,7 +546,7 @@ void app_init(retained_t *ret, const uint8_t *k) {
         R->resets++;
         stable = (raw & ~3u) | (R->doors & 3u);          /* a door that moved meanwhile still counts */
         for (uint8_t i = R->qn; i-- > 0;)
-            if (R->q[i].type == M_BOOT || R->q[i].type == M_SWEEP) q_remove(i);
+            if (R->q[i].type == M_BOOT || R->q[i].type == M_SWEEP || q_replaced(i)) q_remove(i);
         plat_log("restarted, %u messages still queued", R->qn);
     } else {
         memset(R, 0, sizeof *R);
@@ -539,7 +557,7 @@ void app_init(retained_t *ret, const uint8_t *k) {
         R->doors = R->reported = raw & 3u;
         plat_log("fresh start, default settings");
     }
-    dr[0].opened_at = dr[1].opened_at = checkin_at = now;
+    dr[0].opened_at = dr[1].opened_at = dr[0].abandon_from = dr[1].abandon_from = checkin_at = now;
     lk.next_at = now;
     cam_done = false;
     plat_buzzer(false);

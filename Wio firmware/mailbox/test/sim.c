@@ -146,6 +146,14 @@ static bool log_is(const char *want) {
     return true;
 }
 
+static bool q_is(const char *want) {         /* messages waiting about the package door or mail door */
+    static const char *E[3] = {"opened", "closed", "abandoned"};
+    char b[200] = "";
+    for (int i = 0; i < ret.qn; i++) if (ret.q[i].door) { if (*b) strcat(b, " "); strcat(b, ret.q[i].type == 7 ? "collected" : E[ret.q[i].event]); }
+    if (strcmp(b, want)) printf("  queue: %s, want: %s\n", b, want);
+    return !strcmp(b, want);
+}
+
 int main(int argc, char **argv) {
     (void)argv; verbose = argc > 1;
     static const uint8_t m[40] = {0x6b,0xc1,0xbe,0xe2,0x2e,0x40,0x9f,0x96,0xe9,0x3d,0x7e,0x11,0x73,0x93,0x17,0x2a,
@@ -208,26 +216,41 @@ int main(int argc, char **argv) {
     H.up = false;
     set(IN_PKG_OPEN, 1); run(SEC(5)); set(IN_PKG_OPEN, 0); run(MIN(1));      /* pkg opened is in flight or waiting */
     set(IN_MAIL_OPEN, 1); run(SEC(5)); set(IN_MAIL_OPEN, 0); run(SEC(5)); set(IN_MAIL_OPEN, 1); run(MIN(6));
-    set(IN_MAIL_OPEN, 0); run(SEC(5)); CHECK(ret.qn == 6);
+    set(IN_MAIL_OPEN, 0); run(SEC(5)); CHECK(ret.qn == 4);
     press(IN_MAIL_BTN); run(MIN(2)); CHECK(ret.qn == 3);
     H.up = true; run(HOUR(1)); CHECK(H.has[1] && !H.has[0]);
     CHECK(log_is("boot,pkg opened,pkg closed,mail collected"));
 
-    start("full queue: the oldest goes, the newest 12 arrive in order");
-    H.up = false; ret.cfg.cooldown_min[1] = 255; ret.cfg.abandoned_min = 1;
-    set(IN_MAIL_OPEN, 1); run(SEC(30)); set(IN_MAIL_OPEN, 0); run(MIN(2));
-    for (int i = 0; i < 7; i++) { set(IN_PKG_OPEN, 1); run(SEC(70)); set(IN_PKG_OPEN, 0); run(MIN(2)); }
-    CHECK(ret.qn == 12); H.nlog = 0; H.up = true; run(HOUR(4));
-    CHECK(H.nlog == 12 && !strcmp(H.log[10], "pkg abandoned") && !strcmp(H.log[11], "pkg closed") && ret.qn == 0);
-    for (int i = 0; i < H.nlog; i++) CHECK(!strncmp(H.log[i], "pkg", 3));
+    start("Bill's rules, house offline: 0:00 open, 5:10 closed, 5:20 open ... never more than 2 waiting");
+    H.up = false;
+    for (int i = 0; i < 3; i++) {
+        set(IN_PKG_OPEN, 1); run(MIN(1)); CHECK(q_is("opened"));
+        run(MIN(4) + SEC(5)); CHECK(q_is("opened abandoned"));
+        run(MIN(1)); set(IN_PKG_OPEN, 0); run(MIN(1)); CHECK(q_is("opened closed"));
+    }
+    set(IN_PKG_OPEN, 1); run(MIN(6)); CHECK(q_is("opened abandoned"));
+    press(IN_PKG_BTN); run(MIN(1)); CHECK(q_is("collected"));
+    run(MIN(3)); CHECK(q_is("collected"));                       /* the abandoned timer started again */
+    run(MIN(2)); CHECK(q_is("collected abandoned"));
+    set(IN_PKG_OPEN, 0); run(MIN(1)); CHECK(q_is("collected closed"));
+    set(IN_MAIL_OPEN, 1); run(MIN(1)); CHECK(ret.qn == 3);       /* the other door is left alone */
+    H.up = true; run(HOUR(1)); CHECK(log_is("boot,pkg collected,pkg closed,mail opened,mail abandoned"));
+    CHECK(H.open[0] && !H.open[1] && H.has[0] && !H.has[1]);
 
-    start("opened clears that door's earlier messages only");
-    H.up = false; ret.cfg.cooldown_min[0] = 0;
-    set(IN_PKG_OPEN, 1); run(SEC(5)); set(IN_PKG_OPEN, 0); run(MIN(2));
-    for (int i = 0; i < 20; i++) { set(IN_MAIL_OPEN, 1); run(SEC(20)); set(IN_MAIL_OPEN, 0); run(MIN(2)); }
-    press(IN_MAIL_BTN); set(IN_MAIL_OPEN, 1); run(SEC(20)); set(IN_MAIL_OPEN, 0); run(MIN(2));
-    CHECK(ret.qn == 4); H.up = true; run(HOUR(4));
-    CHECK(log_is("boot,pkg opened,pkg closed,mail opened,mail closed")); CHECK(H.has[0] && H.has[1]);
+    start("offline, collected, and the door bounces as it shuts: still collected");
+    H.up = false; set(IN_MAIL_OPEN, 1); run(MIN(1)); press(IN_MAIL_BTN); run(MIN(1));
+    set(IN_MAIL_OPEN, 0); run(SEC(1)); set(IN_MAIL_OPEN, 1); run(SEC(1)); set(IN_MAIL_OPEN, 0); run(MIN(1));
+    CHECK(q_is("collected closed")); H.up = true; run(HOUR(1)); CHECK(!H.has[0] && !H.open[0]);
+
+    start("cooldown is back once the house answers");
+    H.up = false;
+    for (int i = 0; i < 4; i++) { set(IN_MAIL_OPEN, 1); run(SEC(20)); set(IN_MAIL_OPEN, 0); run(SEC(40)); }
+    H.up = true; run(MIN(5)); CHECK(log_is("boot,mail opened,mail closed"));
+    set(IN_MAIL_OPEN, 1); run(SEC(20)); set(IN_MAIL_OPEN, 0); run(SEC(40)); CHECK(H.n[1] == 2);
+
+    start("collected restarts the abandoned timer, house online");
+    set(IN_MAIL_OPEN, 1); run(MIN(4)); press(IN_MAIL_BTN); run(MIN(4)); CHECK(log_is("boot,mail opened,mail collected"));
+    run(MIN(2)); CHECK(log_is("boot,mail opened,mail collected,mail abandoned"));
 
     start("collected while its opened message is still in the air");
     H.up = false; set(IN_MAIL_OPEN, 1); run(MS(300)); press(IN_MAIL_BTN); set(IN_MAIL_OPEN, 0); run(SEC(50));
@@ -279,16 +302,22 @@ int main(int argc, char **argv) {
     }
 
     start("random doors, buttons, loss, corruption, resets (seeded)");
-    for (int seed = 1; seed <= 300; seed++) {
+    int checked = 0, most = 0, most_all = 0;
+    for (int seed = 1; seed <= 3000; seed++) {
         srand(seed); memset(&H, 0, sizeof H); H.up = true; H.sf = 9; H.last_rx = T;
         H.cfg = (config_t){{15, 15}, 5, 10, 0x23, 14, 22, 6, 24, 0x0B, 10};
         in = 0; loss_up = loss_dn = garbage = 0; reboot(true); run(SEC(20));
         loss_up = rand() % 60; loss_dn = rand() % 60; garbage = rand() % 20;
-        bool want[2] = {false, false};
+        bool want[2] = {false, false}, wiped = false;            /* 3 resets without an answer: starts afresh */
         for (int i = 0; i < 60; i++) {
             int d = rand() & 1; uint8_t o = 1 << d;
             if (rand() % 12 == 0) H.up = !H.up;
-            if (rand() % 25 == 0) { reboot(false); run(MS(500)); }
+            if (rand() % 25 == 0) { if (ret.resets >= 3 && ret.qn) wiped = true; reboot(false); run(MS(500)); }
+            int wait[3] = {0};
+            for (int k = app_radio_busy() ? 1 : 0; k < ret.qn; k++) wait[ret.q[k].door]++;
+            if (wait[1] > most) most = wait[1];
+            if (wait[2] > most) most = wait[2];
+            if (ret.qn > most_all) most_all = ret.qn;
             int before = ret.reported & o;
             if (rand() % 3) {
                 bool was = in & o; set(o, !was); run(MS(30));
@@ -297,10 +326,12 @@ int main(int argc, char **argv) {
             run(rand() % 4 ? MS(rand() % 5000) : SEC(rand() % 1200));
         }
         H.up = true; loss_up = loss_dn = garbage = 0; run(HOUR(4)); set(3, 0); run(HOUR(1));
-        if (H.has[0] != want[0] || H.has[1] != want[1] || H.open[0] || H.open[1] || ret.qn) {
+        if (!wiped) checked++;
+        if (!wiped && (H.has[0] != want[0] || H.has[1] != want[1] || H.open[0] || H.open[1] || ret.qn)) {
             fails++; printf("  FAIL seed %d: has %d%d want %d%d open %d%d queued %d\n", seed, H.has[0], H.has[1], want[0], want[1], H.open[0], H.open[1], ret.qn);
         }
     }
+    printf("  %d runs checked, most waiting: %d for one door, %d in total\n", checked, most, most_all); CHECK(most <= 3 && most_all < QMAX);
     printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails != 0;
 }

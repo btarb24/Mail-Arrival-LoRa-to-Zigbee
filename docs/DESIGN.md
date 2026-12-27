@@ -44,12 +44,13 @@ Not used: the onboard BOOT and RESET buttons (the enclosure is sealed), a debug 
 ### Behavior
 
 - **Door events:** wake on either reed, then send opened, closed or abandoned. Retry with power ramping until the house acks.
-- **Cooldown:** per door, configurable in minutes. 0 turns it off. The buttons ignore it, and a "collected" press ends it early for that door (see below).
+- **Cooldown:** per door, configurable in minutes. 0 turns it off. It only exists to spare the house from repeats, so it's off while the house isn't answering. The buttons ignore it, and a "collected" press ends it early for that door (see below).
 - **Abandoned:** a door open longer than the configured minutes sends an "abandoned" event. 0 turns it off.
 - **"Wake and fetch" button:** sends "awake, send anything pending". The house replies with the current config.
 - **"Collected" buttons:** "Mail collected" at the mailbox and "Packages collected" in the package hut. Each one tells the house that someone has picked up what was there.
   - The button is behind its door, so a press always comes shortly after that door's "opened" message. It's never blocked by the cooldown, by the door being open, or by a message sent moments before.
-  - A press clears every earlier message about that door that's still waiting, since they no longer matter. If one of them is being sent at that moment, it finishes that round of tries first and is then dropped, so a late retry can't turn "has mail" back on.
+  - A press clears every earlier message about that door that's still waiting, since they no longer matter.
+  - If the door is open, a press starts the abandoned timer again.
   - It ends that door's cooldown, starting when the door is next closed. A carrier who comes minutes after you've collected still counts as new mail.
   - It wakes the unit if it's asleep, and retries like a door event.
 - **Daily check-in:** at a configurable interval in hours. Carries door states and battery.
@@ -70,14 +71,26 @@ Not used: the onboard BOOT and RESET buttons (the enclosure is sealed), a debug 
 
 **Details settled while writing the firmware (December 2026):**
 - **Messages wait when the house is silent.** After the retries fail, the message stays queued and is tried again after 1, 5, 15 and 60 minutes, then every 3 hours. A new door or button event tries again at once. Up to 12 messages wait, in order. The wake button's message and the sweep messages aren't kept.
-- **A new "opened" or "collected" clears every earlier waiting message about that door.** An opening hidden by the cooldown sends nothing, so it clears nothing.
+- **The queue cleans itself, per door,** so the house ends up with the current state:
+
+  | New message | Removes these waiting messages for that door |
+  |---|---|
+  | Collected | All |
+  | Opened | All |
+  | Closed | Abandoned |
+  | Abandoned | None |
+
+  - Normally that leaves at most 2 per door: opened or collected, then closed or abandoned.
+  - A repeat of the same event, which a reset can cause, replaces the first one.
+  - A message that's being sent finishes its round of tries, and is then dropped if it's no longer needed.
+- **The house counts as not answering** from the first failed try until the next ack. The cooldown is ignored during that time, except for the 10 s after "collected", because a bouncing door would look like new mail.
 - **When the queue is full, the oldest message is thrown away.** The boot message is the exception, because it clears the house's duplicate check.
 - **"Closed" is sent only if the house believes the door is open,** so an opening hidden by the cooldown doesn't send a stray "closed".
 - **After "collected", the cooldown ends 10 s after the door shuts,** so a bouncing door isn't taken for new mail.
 - **Resets:** queued messages and settings survive a watchdog or button reset, but not a dead battery. The watchdog restarts the chip within about 32 s of a hang.
 - **Retry power:** 3 dB more on each retry, up to the max, even with auto-power off.
 - **Retry rounds:** the first round is 7 tries (1 + the retries setting). After a failed round, each later one is 2 tries at max power until the house answers.
-- **Cooldown timing:** it runs from the first opening, and later openings don't extend it. It starts even if the house never answered. A reset clears it.
+- **Cooldown timing:** it runs from the last opening that was sent. Openings hidden by the cooldown don't extend it. A reset clears it.
 - **An opening during the cooldown** still chirps the buzzer, flashes the camera LED and can still send "abandoned".
 - **SF fallback:** if an SF other than 9 gets no answer, 3 more tries go out on SF9. If one works, the mailbox stays on SF9 until the house sends new settings.
 - **A door already open at power-up** is reported in the boot message, with no separate "opened". "Abandoned" follows after the abandoned time.
@@ -87,7 +100,7 @@ Not used: the onboard BOOT and RESET buttons (the enclosure is sealed), a debug 
   - There's a random pause of 0.1 to 0.6 s between tries.
   - The boot message goes ahead of waiting messages.
   - Repeat wake-button presses merge into one if one is already waiting.
-  - If a door shuts while its message is being sent, a "closed" follows to correct the house.
+  - If a door shuts while the last waiting message is being sent, a "closed" follows to correct the house.
   - The chip wakes at least every 16 s to reset the watchdog.
   - If the clock crystal fails, it uses the less accurate internal clock.
   - If the radio reports a fault, it's reset automatically.
