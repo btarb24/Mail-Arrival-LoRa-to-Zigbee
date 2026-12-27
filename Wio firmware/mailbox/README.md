@@ -8,7 +8,7 @@ Runs on the modified Wio-E5 mini in the hut. It sleeps until a door or button ch
 
 1. Connect the ST-Link and power the Wio from USB, as in [BUILD-GUIDE step 5](../../docs/BUILD-GUIDE.md). Leave the ST-Link's 3.3 V off.
 2. In STM32CubeProgrammer, connect (hold RESET, click Connect, let go) and program `wio-mailbox.hex` with **Verify** ticked.
-3. Unplug the ST-Link, then unplug USB and plug it back in.
+3. Take the ST-Link leads off the board, then press RESET. Leads left on an ST-Link that isn't plugged into USB can hold the Wio in reset, so it looks dead.
 
 Later updates keep the secret key and battery calibration, as long as you don't choose "Full chip erase". While USB is plugged in this firmware stays awake, so the RESET trick shouldn't be needed.
 
