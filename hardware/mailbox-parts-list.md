@@ -51,7 +51,7 @@ Crimp contacts: SXH-001T-P0.6, 10 in total, plus a few extra for mistakes. If yo
 | Green LED, yellow LED | 1 each | Front panel | Size and part TBD | TBD |
 | Red LED | 1 | In the dummy camera | Size and part TBD | TBD |
 | Wake button | 1 | 19 mm momentary panel button, normally open | TBD | TBD |
-| "Collected" buttons | 2 | Momentary, normally open. One each for mailbox and package | TBD | TBD |
+| "Collected" buttons | 2 | 6 × 6 mm momentary tactile switch, normally open, 4.25 mm tall including the plunger. One each for mailbox and package, in the 3D-printed button cases | Omron B3F-1000 | TBD |
 | Reed switches | 2 | Closed when the magnet is near. Already fitted in the hut | TBD | TBD |
 | Door cable | | Cat5, twisted pairs | Generic | TBD |
 | Antenna | 1 | 915 MHz, came with the Wio | Stock | TBD |
