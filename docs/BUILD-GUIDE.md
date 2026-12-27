@@ -130,11 +130,11 @@ The stock Wio-E5 mini's AP2112K regulator alone draws about 55 µA all the time,
 
 ## 8. Mailbox perfboard (planned)
 
-Build it from the files in [`Hardware schematics/`](../Hardware%20schematics/):
-- [Hole-to-hole checklist](../Hardware%20schematics/mailbox-hole-to-hole-checklist.md): every part, joint and wire, plus the meter checks to do before power
-- [Hole map](../Hardware%20schematics/mailbox-hole-map.png)
-- [Schematic](../Hardware%20schematics/mailbox-schematic.svg)
-- [Parts list](../Hardware%20schematics/mailbox-parts-list.md)
+Build it from the files in [`hardware/`](../hardware/):
+- [Hole-to-hole checklist](../hardware/mailbox-hole-to-hole-checklist.md): every part, joint and wire, plus the meter checks to do before power
+- [Hole map](../hardware/mailbox-hole-map.png)
+- [Schematic](../hardware/mailbox-schematic.svg)
+- [Parts list](../hardware/mailbox-parts-list.md)
 
 **Main points:**
 - The Wio is soldered straight to the perfboard, last. Its pin rows go in rows **21 and 28**. The Fritzing file draws them at 20 and 28, because its Wio part is one hole too tall. Dry-fit first.

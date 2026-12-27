@@ -1,6 +1,6 @@
 # Mailbox unit: parts list
 
-Reference names match `Mailbox.fzz`, the [schematic](mailbox-schematic.svg) and the [checklist](mailbox-hole-to-hole-checklist.md). **TBD** means not recorded yet; fill it in from the actual part. The spares column is from the project notes of December 2026, not a fresh count.
+Reference names match `mailbox.fzz`, the [schematic](mailbox-schematic.svg) and the [checklist](mailbox-hole-to-hole-checklist.md). **TBD** means not recorded yet; fill it in from the actual part. The spares column is from the project notes of December 2026, not a fresh count.
 
 ## On the board
 
@@ -30,22 +30,22 @@ Also on hand but **not used**: 10× XC6201P331PR-G regulators. Don't fit one in 
 
 ## Connectors
 
-All JST-XH, 2.5 mm. `Mailbox.fzz` shows Molex PicoBlade parts only as stand-ins.
+All JST-XH, 2.5 mm. `mailbox.fzz` shows Molex PicoBlade parts only as stand-ins.
 
 | Connector | Qty | Board side, right-angle | Cable housing | Crimps used |
 |---|---|---|---|---|
 | Camera LED | 1 | S2B-XH-A | XHP-2 | 2 |
-| Battery | 1 | S3B-XH-A | XHP-3 | 2 |
 | Mailbox | 1 | S4B-XH-A | XHP-4 | 4 |
 | Package | 1 | S5B-XH-A | XHP-5 | 4 |
 
-Crimp contacts: SXH-001T-P0.6, 12 in total, plus a few extra for mistakes. If you used a kit, note its brand here: ________
+Crimp contacts: SXH-001T-P0.6, 10 in total, plus a few extra for mistakes. If you used a kit, note its brand here: ________
 
 ## Off the board
 
 | Item | Qty | Part | Part number | Spares on hand |
 |---|---|---|---|---|
 | Battery | 1 | 3.6 V lithium thionyl chloride, ½AA, not rechargeable | Saft LS14250 | 10 |
+| Battery holder | 1 | ½AA (14250) plastic holder with a spring contact, screwed inside the case, wires soldered to the board | TBD | TBD |
 | Buzzer | 1 | Active buzzer module | Keyes KY-012 | TBD |
 | Green LED, yellow LED | 1 each | Front panel | Size and part TBD | TBD |
 | Red LED | 1 | In the dummy camera | Size and part TBD | TBD |
@@ -63,6 +63,8 @@ Spare LS14250 cells age on the shelf, so check their date before relying on one 
 |---|---|
 | Enclosure | 3D printed in PETG or ASA. Files TBD |
 | USB port plug | 3D printed in TPU |
+| Contact grease | Dielectric grease, thin film on the battery holder contacts |
+| Holder screws | Countersunk stainless, heads covered with Kapton or electrical tape. Size TBD |
 | Conformal coating | Krylon clear acrylic, or nail polish |
 | Vent membrane (optional) | ePTFE, part TBD |
 | Board and enclosure screws | TBD |

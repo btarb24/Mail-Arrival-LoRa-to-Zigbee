@@ -6,7 +6,7 @@ The agreed design for the firmware on both ends. Both ends are always flashed to
 
 ### Hardware (pin labels as printed on the Wio-E5 mini)
 
-The drawings are in [`Hardware schematics/`](../Hardware%20schematics/): schematic, hole map, build checklist and parts list. For battery changes, reflashing and fault finding, see [MAINTENANCE.md](MAINTENANCE.md).
+The drawings are in [`hardware/`](../hardware/): schematic, hole map, build checklist and parts list. For battery changes, reflashing and fault finding, see [MAINTENANCE.md](MAINTENANCE.md).
 
 | Feature | Label (MCU pin) | Circuit |
 |---|---|---|
@@ -21,14 +21,13 @@ The drawings are in [`Hardware schematics/`](../Hardware%20schematics/): schemat
 | LED 2, green: ack received | D10 (PB10) | 1 kΩ, pin → resistor → LED → GND (active high) |
 | Camera LED, red, in the dummy camera | SCK (PB13) | 470 Ω on the board, pin → resistor → LED → GND (active high), leads exit the enclosure |
 | Buzzer (KY-012, active) | A3 (PB3) | 2N3904, 1 kΩ base, 100 kΩ pull-down, 1N4148 across the buzzer |
-| Battery | + / − pads | LS14250, 2× 100 µF ceramic across it |
+| Battery | + / − pads | LS14250 in a spring holder inside the case, wired straight to the board with no connector or switch. 2× 100 µF ceramic across it |
 | Reflash header | DIO (PA13), DLK (PA14), RST, GND | ST-Link. Leave its 3.3 V off |
 
 **Connectors** (JST-XH, pin 1 nearest the front):
 
 | Connector | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Battery | − | empty | + | | |
 | Camera LED | − | + | | | |
 | Mailbox | button | GND | GND | reed | |
 | Package | button | GND | empty | GND | reed |
@@ -58,14 +57,25 @@ Not used: the onboard BOOT and RESET buttons (the enclosure is sealed), a debug 
   - Yellow is on while awake and flickers on each transmit.
   - Green lights on ack and stays on for the stay-awake time.
   - Yellow blinks fast if every retry fails.
+  - A door opened during its cooldown gives one short yellow blip.
+  - Check-ins and "abandoned" messages don't light them.
   - Stay-awake time 0 turns the LEDs off.
-- **Camera LED:** flashes about 50 ms every second while the package door is open. It's capped at the configured max-on minutes; 0 turns it off.
+- **Camera LED:** flashes 500 ms on, 500 ms off while the package door is open. It's capped at the configured max-on minutes; 0 turns it off.
 - **Buzzer:** chirps after a door opens. Settings live in one config byte.
 - **Logging:** serial log over the Wio's USB, only while USB is detected.
 - **Link:**
   - Default SF9, starting at 14 dBm and ramping on retries up to the max power.
   - Auto-SF and auto-power are run from the house.
   - An SF change uses a handshake with fallback to SF9.
+
+**Details settled while writing the firmware (December 2026):**
+- **Nothing is dropped when the house is silent.** After the retries fail, the message stays queued and is tried again after 1, 5, 15 and 60 minutes, then every 3 hours. A new door or button event tries again at once. Up to 12 messages wait, in order. Only the wake button's message and the sweep messages are given up.
+- **"Closed" is sent only if the house believes the door is open,** so an opening hidden by the cooldown doesn't send a stray "closed".
+- **After "collected", the cooldown ends 10 s after the door shuts,** so a bouncing door isn't taken for new mail.
+- **Runaway guard:** after 30 door or button messages in a burst, only one every 5 minutes gets through, so a wet button can't flatten the battery.
+- **Resets:** queued messages and settings survive a watchdog or button reset, but not a dead battery. The watchdog restarts the chip within about 32 s of a hang.
+- **Retry power:** 3 dB more on each retry, up to the max.
+- **Buzzer patterns:** 0 one short, 1 two, 2 three, 3 one long, 4 two long, 5 trill, 6 short-long, 7 two seconds.
 
 ## Defaults (first boot, until the house sends a config)
 
@@ -87,16 +97,16 @@ Every packet ends with a 4-byte AES-CMAC signature using a shared key. A packet 
 |---|---|---|
 | 0 | Message type | 1 door event, 2 check-in, 3 button fetch, 4 boot, 5 config applied, 6 sweep, 7 collected |
 | 1 | Sequence number | New message +1. Retries reuse it |
-| 2 | Retry number | 0 = first try |
-| 3 | Doors | Bit 0 mail open, bit 1 package open, bits 2–3 triggering door or "collected" button (0 none, 1 mail, 2 package), bits 4–5 event (0 opened, 1 closed, 2 abandoned; ignored for type 7) |
+| 2 | Retry number | 0 = first try. Keeps counting while a message waits out an outage, so a high number means it's old |
+| 3 | Doors | Bit 0 mail open, bit 1 package open, bits 2–3 triggering door or "collected" button (0 none, 1 mail, 2 package), bits 4–5 event (0 opened, 1 closed, 2 abandoned; ignored for type 7), bits 6–7 sweep phase (1 start, 2 test packet, 3 finished) |
 | 4 | Battery | (mV − 2000) / 10 |
 | 5 | TX power | int8, dBm |
-| 6 | Config version applied | |
+| 6 | Config version applied | 0 = built-in defaults, after a battery change |
 | 7 | Previous ack RSSI | −dBm |
 | 8 | Previous ack SNR | int8, dB × 4 |
 | 9 | Temperature | int8, °C |
 
-**Type 7, collected** *(proposed encoding: confirm when writing the firmware)*: bits 2–3 of byte 3 say which button was pressed, 1 mail or 2 package. Bits 0–1 still carry the door states, and the house acks it like any other message.
+**Type 7, collected:** bits 2–3 of byte 3 say which button was pressed, 1 mail or 2 package. Bits 0–1 still carry the door states, and the house acks it like any other message.
 
 ### Downlink (house → mailbox): ack 2 bytes, or ack + config 15 bytes, + signature
 
@@ -105,7 +115,7 @@ Every packet ends with a 4-byte AES-CMAC signature using a shared key. A packet 
 | 0 | Type | 8 ack, 9 ack + config |
 | 1 | Sequence number acked | |
 | 2 | Commands | Bit 0 run sweep, the rest spare |
-| 3 | Config version | Wraps at 255 |
+| 3 | Config version | 1 to 255, then back to 1. Never 0 |
 | 4 | Mail cooldown | Minutes, 0 = off |
 | 5 | Package cooldown | Minutes, 0 = off |
 | 6 | Abandoned timer | Minutes, 0 = off |
@@ -129,6 +139,21 @@ Every packet ends with a 4-byte AES-CMAC signature using a shared key. A packet 
 **After a reboot or battery change:** the sequence number restarts. When the house receives a boot message (type 4), it clears its duplicate check.
 
 **Replays:** the signature blocks forged packets, not replayed real ones. That's limited because the mailbox only accepts an ack for the message it just sent, and the house ignores old sequence numbers. The worst case is a stale config or event, which is acceptable here.
+
+### What the house firmware must do
+
+- **Radio:** 915 MHz, 125 kHz, CR 4/5, CRC on, normal IQ, private network. On the stock Wio: `AT+TEST=RFCFG,915,SF9,125,12,15,22,ON,OFF,OFF`.
+- **Signature:** the first 4 bytes of the AES-CMAC over everything before it.
+- **Answer fast:** the ack must start within 1.5 s of the end of the uplink. The mailbox sends its next message as soon as 0.3 s after an ack, so go straight back to listening.
+- **When to send the config block:** whenever byte 6 of the uplink differs from the house's config version, and always for a button fetch (type 3). Keep the version through house restarts.
+- **Changing SF:** send the config on the old SF, then listen on the new one. The mailbox sends "config applied" on the new SF about 1 s later. If nothing is heard for 30 s, go back to SF9. If nothing is heard for 26 h, go to SF9 too. When the mailbox gets no answer on its own SF, it also tries SF9, and stays there if that works.
+- **Sweep:**
+  1. The house sets command bit 0 in a type 9 ack, and clears it once a sweep start arrives.
+  2. The mailbox sends type 6, phase 1. The house acks it. If it repeats, ack again and restart the clock.
+  3. 5 s after the ack, four 25 s slots begin: SF7, SF8, SF9, SF10. Each has 40 unacked test packets (phase 2), cycling 14, 8, 5, 2 and 0 dBm. Byte 1 is the packet number (0–39) and byte 2 is SF − 7.
+  4. The house returns to the normal SF, and the mailbox sends phase 3, which is acked. Door events during a sweep are sent afterwards.
+
+[`wio-house-sim.ps1`](../Wio%20test%20scripts%20for%20stock%20firmware/wio-house-sim.ps1) does all of this from a PC except changing SF for normal messages.
 
 ## Home Assistant (ZHA) entities
 

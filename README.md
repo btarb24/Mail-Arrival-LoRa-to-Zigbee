@@ -56,7 +56,7 @@ See [docs/BUILD-GUIDE.md](docs/BUILD-GUIDE.md) for the board mod and every step 
 | `Wio test scripts for stock firmware/` | PowerShell scripts for bench and range tests between two stock Wio-E5 minis |
 | `Wio firmware/blink-test/` | Tiny bare-metal LED blink used to prove the SWD flashing chain |
 | `Wio firmware/sleep-test/` | Sleep-current test (Stop2 forever) for measuring battery draw |
-| `Wio firmware/mailbox/` | Mailbox firmware (coming) |
+| `Wio firmware/mailbox/` | Package hut firmware, with flashing and test steps in its README |
 | `ESP32 firmware/` | House Zigbee firmware (coming) |
 
 ## Range results so far

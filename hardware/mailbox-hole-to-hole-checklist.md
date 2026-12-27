@@ -1,6 +1,6 @@
 # Mailbox board: hole-to-hole checklist
 
-Use this with [mailbox-hole-map.png](mailbox-hole-map.png), which shows the same thing as a picture, and [mailbox-schematic.svg](mailbox-schematic.svg). Reference names (R21, C14 and so on) match `Mailbox.fzz`.
+Use this with [mailbox-hole-map.png](mailbox-hole-map.png), which shows the same thing as a picture, and [mailbox-schematic.svg](mailbox-schematic.svg). Reference names (R21, C14 and so on) match `mailbox.fzz`.
 
 ## How to read it
 
@@ -11,7 +11,7 @@ Use this with [mailbox-hole-map.png](mailbox-hole-map.png), which shows the same
 
 ## Before soldering
 
-- [ ] Dry-fit the Wio. Its two pin rows should drop into **R21** and **R28**, with 5V in R21C5 and GND in R28C5. The rows are 7 holes apart on the real board. `Mailbox.fzz` shows them 8 apart (R20 and R28), because the Fritzing part is slightly too tall. If yours fits differently, stop and adjust the Wio end of the wires.
+- [ ] Dry-fit the Wio. Its two pin rows should drop into **R21** and **R28**, with 5V in R21C5 and GND in R28C5. The rows are 7 holes apart on the real board. `mailbox.fzz` shows them 8 apart (R20 and R28), because the Fritzing part is slightly too tall. If yours fits differently, stop and adjust the Wio end of the wires.
 - [ ] Check the 2N3904 pinout against its datasheet. This layout assumes E, B, C from left to right with the flat face toward you.
 - [ ] Check that the Wio works and that every pin you need is good. It's very hard to remove once soldered in.
 
@@ -53,7 +53,6 @@ Fit from the component side. Resistors and the ceramic capacitors can go in eith
 
 | Done | Connector | Pin 1 | Pin 2 | Pin 3 | Pin 4 | Pin 5 |
 |---|---|---|---|---|---|---|
-| ☐ | Battery (3-pin) | R1C16: − | R2C16: empty | R3C16: + |  |  |
 | ☐ | Camera LED (2-pin) | R5C16: − | R6C16: + |  |  |  |
 | ☐ | Mailbox (4-pin) | R8C16: button | R9C16: GND | R10C16: GND | R11C16: reed |  |
 | ☐ | Package (5-pin) | R13C16: button | R14C16: GND | R15C16: empty | R16C16: GND | R17C16: reed |
@@ -159,16 +158,15 @@ Use insulated wire. The Wio ends can be soldered in the hole next to the pin (R2
 | ☐ | E6 | R21C12 (Wio MISO) | Wake button, other terminal |
 | ☐ | E7 | R7C2 | Buzzer S |
 | ☐ | E8 | R7C6 | Buzzer − |
+| ☐ | E9 | R1C16 | Battery holder − |
+| ☐ | E10 | R3C16 | Battery holder + |
 
-The buzzer module's middle pin stays empty.
+The buzzer module's middle pin stays empty. Solder the battery holder wires (E9, E10) last, with no battery in the holder.
 
 **Cables from the connectors:**
 
 | Connector | Plug pin | Goes to |
 |---|---|---|
-| Battery | 1 | Battery − |
-| Battery | 2 | Empty |
-| Battery | 3 | Battery + |
 | Camera LED | 1 | LED short leg (−) |
 | Camera LED | 2 | LED long leg (+) |
 | Mailbox | 1 and 2 | "Mail collected" button |
@@ -179,11 +177,11 @@ The buzzer module's middle pin stays empty.
 
 ## 6. Meter checks before power
 
-Battery and USB unplugged, buttons not pressed, reed cables unplugged.
+Battery out of its holder, USB unplugged, buttons not pressed, reed cables unplugged.
 
-- [ ] Beeps: battery pin 1 to the Wio "−" pad, and to the Wio GND pin. Battery pin 3 to the Wio "+" pad.
+- [ ] Beeps: battery holder − contact to the Wio "−" pad, and to the Wio GND pin. Battery holder + contact to the Wio "+" pad.
 - [ ] Beeps: every connector GND pin (Camera LED 1, Mailbox 2 and 3, Package 2 and 4) to the Wio GND pin.
 - [ ] No steady beep (a short one while capacitors charge is normal): battery "+" to "−", 3V3 to GND, 5V to GND.
 - [ ] No beep between neighbouring Wio pins, in both rows, except where the schematic joins them.
 - [ ] No beep from Mailbox pin 1 or 4, or Package pin 1 or 5, to GND.
-- [ ] With the battery pack in its plug but **not** plugged in, the meter shows about +3.6 V with red on plug pin 3 and black on plug pin 1. A reversed battery could damage the Wio.
+- [ ] Before the first battery goes in, check that the **+** end of the holder is the one that beeps to the Wio "+" pad, and mark a bold **+** on the holder and on the case beside it. A reversed battery could damage the Wio.
