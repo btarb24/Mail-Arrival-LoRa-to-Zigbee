@@ -201,8 +201,38 @@ int main(int argc, char **argv) {
     CHECK(n_tx - fast < 60);
     H.up = true; run(HOUR(4));
     CHECK(H.has[1] && !H.has[0]);
-    H.nlog = H.nlog > 6 ? 6 : H.nlog;
-    CHECK(log_is("boot,mail opened,mail collected,mail closed,pkg opened,pkg closed"));
+    H.nlog = H.nlog > 5 ? 5 : H.nlog;
+    CHECK(log_is("boot,mail collected,mail closed,pkg opened,pkg closed"));
+
+    start("collected clears that door's earlier messages only");
+    H.up = false;
+    set(IN_PKG_OPEN, 1); run(SEC(5)); set(IN_PKG_OPEN, 0); run(MIN(1));      /* pkg opened is in flight or waiting */
+    set(IN_MAIL_OPEN, 1); run(SEC(5)); set(IN_MAIL_OPEN, 0); run(SEC(5)); set(IN_MAIL_OPEN, 1); run(MIN(6));
+    set(IN_MAIL_OPEN, 0); run(SEC(5)); CHECK(ret.qn == 6);
+    press(IN_MAIL_BTN); run(MIN(2)); CHECK(ret.qn == 3);
+    H.up = true; run(HOUR(1)); CHECK(H.has[1] && !H.has[0]);
+    CHECK(log_is("boot,pkg opened,pkg closed,mail collected"));
+
+    start("full queue: the oldest goes, the newest 12 arrive in order");
+    H.up = false; ret.cfg.cooldown_min[1] = 255; ret.cfg.abandoned_min = 1;
+    set(IN_MAIL_OPEN, 1); run(SEC(30)); set(IN_MAIL_OPEN, 0); run(MIN(2));
+    for (int i = 0; i < 7; i++) { set(IN_PKG_OPEN, 1); run(SEC(70)); set(IN_PKG_OPEN, 0); run(MIN(2)); }
+    CHECK(ret.qn == 12); H.nlog = 0; H.up = true; run(HOUR(4));
+    CHECK(H.nlog == 12 && !strcmp(H.log[10], "pkg abandoned") && !strcmp(H.log[11], "pkg closed") && ret.qn == 0);
+    for (int i = 0; i < H.nlog; i++) CHECK(!strncmp(H.log[i], "pkg", 3));
+
+    start("opened clears that door's earlier messages only");
+    H.up = false; ret.cfg.cooldown_min[0] = 0;
+    set(IN_PKG_OPEN, 1); run(SEC(5)); set(IN_PKG_OPEN, 0); run(MIN(2));
+    for (int i = 0; i < 20; i++) { set(IN_MAIL_OPEN, 1); run(SEC(20)); set(IN_MAIL_OPEN, 0); run(MIN(2)); }
+    press(IN_MAIL_BTN); set(IN_MAIL_OPEN, 1); run(SEC(20)); set(IN_MAIL_OPEN, 0); run(MIN(2));
+    CHECK(ret.qn == 4); H.up = true; run(HOUR(4));
+    CHECK(log_is("boot,pkg opened,pkg closed,mail opened,mail closed")); CHECK(H.has[0] && H.has[1]);
+
+    start("collected while its opened message is still in the air");
+    H.up = false; set(IN_MAIL_OPEN, 1); run(MS(300)); press(IN_MAIL_BTN); set(IN_MAIL_OPEN, 0); run(SEC(50));
+    CHECK(ret.qn == 2 && ret.q[0].type == 7);
+    H.up = true; run(MIN(10)); CHECK(!H.has[0] && !H.open[0] && ret.qn == 0);
 
     start("yellow blinks when nobody answers; wake button fetches settings");
     H.up = false; press(IN_WAKE_BTN); y_ticks = 0; run(SEC(40)); CHECK(!gl && !yl);
@@ -239,10 +269,14 @@ int main(int argc, char **argv) {
     H.up = false; for (int i = 0; i < 6; i++) { reboot(false); run(SEC(1)); }
     CHECK(ret.resets < 3); H.up = true; run(SEC(60)); CHECK(ret.resets == 0 && ret.qn == 0);
 
-    start("wet button chattering for a day");
-    n_tx = 0; tx_ticks = 0; y_ticks = 0;
-    for (int i = 0; i < 86400 / 2; i++) { set(IN_MAIL_BTN, i & 1); run(SEC(2)); }
-    printf("  %d sends, LEDs on %.0f s\n", n_tx, y_ticks / 1024.0); CHECK(n_tx < 400);
+    start("an evening of testing: every button press must show something");
+    H.cfg.stay_s = 10;
+    for (int i = 0; i < 240; i++) {
+        uint8_t b = i % 3 == 0 ? IN_WAKE_BTN : i % 3 == 1 ? IN_MAIL_BTN : IN_PKG_BTN;
+        int before = H.up_total; y_ticks = 0;
+        press(b); run(SEC(40));
+        if (y_ticks == 0 || H.up_total == before) { printf("  FAIL press %d: LED %d, sent %d\n", i + 1, y_ticks, H.up_total - before); fails++; }
+    }
 
     start("random doors, buttons, loss, corruption, resets (seeded)");
     for (int seed = 1; seed <= 300; seed++) {

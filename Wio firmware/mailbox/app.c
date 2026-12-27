@@ -112,6 +112,7 @@ static uint32_t symbols(uint8_t sf, uint32_t n) { return (n << sf) * 1024u / 125
 
 /* ---- LEDs ---- */
 
+static void blip(void) { led.state = LED_BLIP; led.until = now + MS(200); }
 static void led_busy(void) { if (R->cfg.stay_s) led.state = LED_BUSY; }
 static void led_result(bool ok) {
     if (led.state != LED_BUSY && led.state != LED_OK) return;    /* nobody is watching */
@@ -174,24 +175,25 @@ static void q_remove(uint8_t i) {
     memmove(&R->q[i], &R->q[i + 1], (R->qn - i) * sizeof(msg_t));
 }
 
-static bool q_door_later(uint8_t i) {        /* is a newer message about the same door queued? */
-    for (uint8_t j = i + 1; j < R->qn; j++)
-        if (R->q[j].door == R->q[i].door && (R->q[j].type == M_DOOR || R->q[j].type == M_COLLECTED)) return true;
-    return false;
+static bool in_flight(uint8_t i) { return i == 0 && linked_busy(); }
+
+static void q_make_room(void) {              /* only after a long outage: drop the oldest */
+    uint8_t i = 0;
+    while (i < QMAX - 1 && (in_flight(i) || R->q[i].type == M_BOOT)) i++;    /* boot resets the house's duplicate check */
+    plat_log("queue full, dropped a %s message (seq %u)", TYPE[R->q[i].type], R->q[i].seq);
+    q_remove(i);
 }
 
-static void q_make_room(void) {              /* only after a long outage */
-    uint8_t first = linked_busy() ? 1 : 0, pick = first;
-    bool found = false;
-    for (uint8_t i = first; i < R->qn && !found; i++) {
-        msg_t *m = &R->q[i];
-        if (m->type == M_COLLECTED || (m->type == M_DOOR && m->event == EV_OPENED) || m->type == M_BOOT) continue;
-        pick = i; found = true;
-    }
-    for (uint8_t i = first; i < R->qn && !found; i++)
-        if (R->q[i].type != M_BOOT && q_door_later(i)) { pick = i; found = true; }
-    plat_log("queue full, dropped a %s message (seq %u)", TYPE[R->q[pick].type], R->q[pick].seq);
-    q_remove(pick);
+/* "Opened" and "collected" make everything queued earlier about that door pointless. */
+static bool clears_door(uint8_t type, uint8_t event) { return type == M_COLLECTED || (type == M_DOOR && event == EV_OPENED); }
+static void q_clear_door(uint8_t door) {
+    for (uint8_t i = R->qn; i-- > 0;)
+        if (R->q[i].door == door && !in_flight(i)) q_remove(i);
+}
+static bool superseded(void) {               /* did a newer message make q[0] pointless? */
+    for (uint8_t i = 1; i < R->qn; i++)
+        if (R->q[0].door && R->q[i].door == R->q[0].door && clears_door(R->q[i].type, R->q[i].event)) return true;
+    return false;
 }
 
 /* door is 0 none, 1 mail, 2 package. human: someone is at the hut, so use the LEDs. */
@@ -252,7 +254,7 @@ static void door_changed(uint8_t d, bool open) {
         if (cooling(d)) {
             R->reported &= ~bit;
             plat_log("%s door opened, in cooldown, not sent", DOOR[d]);
-            if (R->cfg.stay_s && led.state == LED_OFF) { led.state = LED_BLIP; led.until = now + MS(200); }
+            if (R->cfg.stay_s && led.state == LED_OFF) blip();
             return;
         }
         if (enqueue(M_DOOR, d + 1, EV_OPENED, 0, true)) {
@@ -369,7 +371,7 @@ static void round_failed(void) {
     lk.next_at = now + MIN(WAIT_MIN[lk.fails < 5 ? lk.fails : 4]);
     if (lk.fails < 255) lk.fails++;
     plat_log("no answer from the house, next round in %lu s", (unsigned long)((lk.next_at - now) / 1024));
-    if (m->type == M_FETCH || m->type == M_SWEEP) q_remove(0);   /* pointless later on */
+    if (m->type == M_FETCH || m->type == M_SWEEP || superseded()) q_remove(0);   /* pointless later on */
     led_result(false);
 }
 
@@ -539,7 +541,6 @@ void app_init(retained_t *ret, const uint8_t *k) {
     }
     dr[0].opened_at = dr[1].opened_at = checkin_at = now;
     lk.next_at = now;
-    tok.n = TOKENS_MAX;
     cam_done = false;
     plat_buzzer(false);
     enqueue(M_BOOT, 0, 0, 0, true);
