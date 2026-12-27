@@ -66,7 +66,8 @@ Not used: the onboard BOOT and RESET buttons (the enclosure is sealed), a debug 
 - **Logging:** serial log over the Wio's USB, only while USB is detected.
 - **Link:**
   - Default SF9, starting at 14 dBm and ramping on retries up to the max power.
-  - Auto-SF and auto-power are run from the house.
+  - Auto-SF and auto-power are run from the house. Auto-SF is off by default, so the SF stays at 9 unless it's changed in Home Assistant.
+  - Why a static SF9: after losing power the mailbox always starts on SF9. If the house were listening on another SF, it could miss the mailbox for up to 26 h or a little more. SF7, SF8 and SF9 all delivered every packet in the range test, and SF9 has the most margin.
   - An SF change uses a handshake with fallback to SF9.
 
 **Details settled while writing the firmware (December 2026):**
@@ -116,7 +117,7 @@ Not used: the onboard BOOT and RESET buttons (the enclosure is sealed), a debug 
 - Stay-awake / LED time: 10 s
 - Camera LED max-on: 10 min
 - Check-in: every 24 h
-- Link: SF9, starting power 14 dBm, max power 22 dBm, 6 retries, auto-SF and auto-power on
+- Link: static SF9 (auto-SF off), auto-power on, starting power 14 dBm, max power 22 dBm, 6 retries
 - Buzzer: chirp on the package door after 1 s
 
 ## Packet format
@@ -178,6 +179,7 @@ Every packet ends with a 4-byte AES-CMAC signature using a shared key. A packet 
 - **Signature:** the first 4 bytes of the AES-CMAC over everything before it.
 - **Answer fast:** the ack must start within 1.5 s of the end of the uplink. The mailbox sends its next message as soon as 0.3 s after an ack, so go straight back to listening.
 - **When to send the config block:** whenever byte 6 of the uplink differs from the house's config version, and always for a button fetch (type 3). Keep the version through house restarts.
+- **SF default:** static SF9, with auto-SF off and auto-power on. Only change the SF if auto-SF is turned on or the static SF is edited in Home Assistant.
 - **Changing SF:** send the config on the old SF, then listen on the new one. The mailbox sends "config applied" on the new SF about 1 s later. If nothing is heard for 30 s, go back to SF9. If nothing is heard for 26 h, go to SF9 too. When the mailbox gets no answer on its own SF, it also tries SF9, and stays there if that works.
 - **Sweep:**
   1. The house sets command bit 0 in a type 9 ack, and clears it once a sweep start arrives.
@@ -221,7 +223,7 @@ All on one device, "Mailbox hut", mapped by a custom ZHA quirk.
   - Only the notification waits. "Has mail" and "has packages" still change right away.
 - **Settings:**
   - Numbers: mail and package cooldown, abandoned timer, stay-awake time, camera LED max-on, check-in interval, starting TX power, max TX power, retries, static SF
-  - Switches: auto-SF, auto-power
+  - Switches: auto-SF (off by default), auto-power (on by default)
   - Buzzer settings: added at buzzer testing
   - Config status sensor
 - **Static SF and starting power mirror auto:** while auto is on, these show the values auto is using, and the house rejects edits to them, so they snap back. The dashboard shows them read-only while auto is on, using a conditional card. With auto off, they keep the last value.

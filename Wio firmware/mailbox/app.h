@@ -2,7 +2,7 @@
 #define APP_H
 #include "plat.h"
 
-#define FW_VERSION "1.7"
+#define FW_VERSION "1.8"
 
 typedef struct {                /* same order as downlink bytes 4..14, see docs/DESIGN.md */
     uint8_t cooldown_min[2];    /* 0 mail, 1 package */

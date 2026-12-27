@@ -29,7 +29,7 @@ static const int8_t SWEEP_DBM[5] = {14, 8, 5, 2, 0};
 
 static const config_t DEFAULTS = {
     .cooldown_min = {15, 15}, .abandoned_min = 5, .stay_s = 10,
-    .link_mode = 0x03 | ((HOME_SF - 7) << 4), .start_dbm = 14, .max_dbm = 22, .retries = 6,
+    .link_mode = 0x02 | ((HOME_SF - 7) << 4), .start_dbm = 14, .max_dbm = 22, .retries = 6,
     .checkin_h = 24, .buzzer = 0x02 | (2 << 2), .camera_min = 10,
 };
 
