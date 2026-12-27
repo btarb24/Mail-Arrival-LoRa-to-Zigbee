@@ -49,15 +49,17 @@ Fit from the component side. Resistors and the ceramic capacitors can go in eith
 
 - [ ] **Q1, 2N3904:** emitter R10C8, base R10C9, collector R10C10. The flat face points toward the BACK (the Wio).
 - [ ] **J4, reflash header (4 pins):** R19C7 DIO, R19C8 DLK, R19C9 RST, R19C10 GND.
-- [ ] **JST-XH connectors (right-angle), openings facing the RIGHT edge, pins in column 16:**
+- [ ] **JST-XH connectors (right-angle), openings facing the RIGHT edge, pins in column 17:**
 
 | Done | Connector | Pin 1 | Pin 2 | Pin 3 | Pin 4 | Pin 5 |
 |---|---|---|---|---|---|---|
-| ☐ | Camera LED (2-pin) | R5C16: − | R6C16: + |  |  |  |
-| ☐ | Mailbox (4-pin) | R8C16: button | R9C16: GND | R10C16: GND | R11C16: reed |  |
-| ☐ | Package (5-pin) | R13C16: button | R14C16: GND | R15C16: empty | R16C16: GND | R17C16: reed |
+| ☐ | Camera LED (2-pin) | R5C17: − | R6C17: + |  |  |  |
+| ☐ | Mailbox (4-pin) | R8C17: button | R9C17: GND | R10C17: GND | R11C17: reed |  |
+| ☐ | Package (5-pin) | R13C17: button | R14C17: GND | R15C17: empty | R16C17: GND | R17C17: reed |
 
 Pin 1 is always the one nearest the FRONT.
+
+The connectors sit in column 17, the last one, so their openings reach the case wall that the antenna goes through. The rest of the connector wiring ends in column 16, and joints B34 to B43 bridge each pin across. `mailbox.fzz` may still show the pins in column 16.
 
 ## 2. Solder joints on the copper side
 
@@ -111,6 +113,18 @@ Join every hole in the range. Use a bare tinned wire for the long ones and a ben
 | ☐ | B31 | Reflash DLK | R19C8 to R21C8 |
 | ☐ | B32 | Reflash RST | R19C9 to R21C9 |
 | ☐ | B33 | Reflash GND | R19C10 to R21C10 |
+| ☐ | B34 | Camera LED pin 1 (−) | R5C16 to R5C17 |
+| ☐ | B35 | Camera LED pin 2 (+) | R6C16 to R6C17 |
+| ☐ | B36 | Mailbox pin 1 (button) | R8C16 to R8C17 |
+| ☐ | B37 | Mailbox pin 2 (GND) | R9C16 to R9C17 |
+| ☐ | B38 | Mailbox pin 3 (GND) | R10C16 to R10C17 |
+| ☐ | B39 | Mailbox pin 4 (reed) | R11C16 to R11C17 |
+| ☐ | B40 | Package pin 1 (button) | R13C16 to R13C17 |
+| ☐ | B41 | Package pin 2 (GND) | R14C16 to R14C17 |
+| ☐ | B42 | Package pin 4 (GND) | R16C16 to R16C17 |
+| ☐ | B43 | Package pin 5 (reed) | R17C16 to R17C17 |
+
+Package pin 3 (R15C17) gets no bridge. Keep it clear of the GND joint beside it in column 16.
 
 ## 3. Wires
 
