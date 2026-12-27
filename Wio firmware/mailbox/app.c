@@ -19,8 +19,6 @@ enum { LED_OFF, LED_BUSY, LED_OK, LED_FAIL, LED_BLIP };
 #define ACK_WINDOW     MS(1500)              /* the ack must have started by then */
 #define CAMERA_ON      MS(500)               /* lit part of each second */
 #define POWER_STEP     3
-#define TOKENS_MAX     30                    /* burst of messages allowed before throttling */
-#define TOKEN_REFILL   SEC(300)
 
 #define SWEEP_LEAD     SEC(5)
 #define SWEEP_SLOT     SEC(25)
@@ -75,7 +73,6 @@ static struct {
 static struct { uint8_t slot, n; uint32_t t0; } sw;
 static struct { uint8_t state; uint32_t until, since; } led;
 static struct { bool armed, on; uint8_t pat, step; uint32_t at; } bz;
-static struct { uint8_t n; uint32_t at; } tok;
 static uint32_t checkin_at;
 static bool cam_done;
 
@@ -211,16 +208,8 @@ static bool enqueue(uint8_t type, uint8_t door, uint8_t event, uint8_t phase, bo
     }
     if (type != M_DOOR && type != M_COLLECTED)
         for (uint8_t i = 0; i < R->qn; i++)
-            if (R->q[i].type == type && R->q[i].phase == phase && !(i == 0 && linked_busy())) return true;
-    if (type == M_DOOR || type == M_COLLECTED || type == M_FETCH) {
-        if (!tok.n) {                        /* e.g. a wet button chattering all day */
-            plat_log("too many messages, dropped %s", TYPE[type]);
-            led.state = LED_OFF;
-            return false;
-        }
-        if (tok.n == TOKENS_MAX) tok.at = now + TOKEN_REFILL;
-        tok.n--;
-    }
+            if (R->q[i].type == type && R->q[i].phase == phase && !in_flight(i)) return true;
+    if (clears_door(type, event)) q_clear_door(door);
     if (R->qn == QMAX) q_make_room();
     msg_t m = {.type = type, .door = door, .event = event, .phase = phase, .seq = ++R->seq, .tries = 0};
     if (type == M_BOOT && !linked_busy()) {
@@ -329,10 +318,6 @@ static void timers_poll(void) {
         if (now - checkin_at >= HOUR(R->cfg.checkin_h)) { checkin_at = now; enqueue(M_CHECKIN, 0, 0, 0, false); }
         need(checkin_at + HOUR(R->cfg.checkin_h));
     } else checkin_at = now;
-    if (tok.n < TOKENS_MAX) {
-        if (due(tok.at)) { tok.n++; tok.at = now + TOKEN_REFILL; }
-        need(tok.at);
-    }
 }
 
 /* ---- radio link ---- */
