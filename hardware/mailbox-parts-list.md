@@ -11,7 +11,8 @@ Reference names match `mailbox.fzz`, the [schematic](mailbox-schematic.svg) and 
 | C14, C15, C16, C17, C18 | 5 | 10 nF ceramic disc, marked "103" | TBD | TBD |
 | R21, R22, R23, R24, R31, R32 | 6 | 10 MΩ, 1/8 W | TBD | Yes, count TBD |
 | R25, R26, R27, R28, R29, R30, R33 | 7 | 100 kΩ | TBD | TBD |
-| R9, R34, R35 | 3 | 1 kΩ | TBD | TBD |
+| R9, R34 | 2 | 1 kΩ | TBD | TBD |
+| R35 | 1 | 330 Ω | TBD | TBD |
 | R3 | 1 | 470 Ω | TBD | TBD |
 | Q1 | 1 | NPN transistor, TO-92 | 2N3904 | TBD |
 | D1 | 1 | Signal diode. Fritzing labels it 1N4001, which is wrong | 1N4148 | TBD |

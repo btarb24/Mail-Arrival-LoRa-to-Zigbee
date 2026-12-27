@@ -18,7 +18,7 @@ The drawings are in [`hardware/`](../hardware/): schematic, hole map, build chec
 | "Wake and fetch" button | MISO (PB14) | To GND, internal pull-up, mounted on the enclosure |
 | USB detect | NSS (PB9) | 100 kΩ from 5V, 100 kΩ to GND. Turns on serial logging |
 | LED 1, yellow: awake / transmitting | D9 (PA9) | 1 kΩ, pin → resistor → LED → GND (active high) |
-| LED 2, green: ack received | D10 (PB10) | 1 kΩ, pin → resistor → LED → GND (active high) |
+| LED 2, green: ack received | D10 (PB10) | 330 Ω (at 1 kΩ it looked much dimmer than the yellow), pin → resistor → LED → GND (active high) |
 | Camera LED, red, in the dummy camera | SCK (PB13) | 470 Ω on the board, pin → resistor → LED → GND (active high), leads exit the enclosure |
 | Buzzer (KY-012, active) | A3 (PB3) | 2N3904, 1 kΩ base, 100 kΩ pull-down, 1N4148 across the buzzer |
 | Battery | + / − pads | LS14250 in a spring holder inside the case, wired straight to the board with no connector or switch. 2× 100 µF ceramic across it |

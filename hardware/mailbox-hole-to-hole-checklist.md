@@ -38,7 +38,7 @@ Fit from the component side. Resistors and the ceramic capacitors can go in eith
 | ☐ | R32 | 10M | battery divider, bottom | R5C9 | R5C11 |
 | ☐ | R33 | 100k | buzzer base pull-down | R11C9 | R13C9 |
 | ☐ | R34 | 1k | yellow LED | R2C3 | R2C5 |
-| ☐ | R35 | 1k | green LED | R1C3 | R1C5 |
+| ☐ | R35 | 330Ω | green LED | R1C3 | R1C5 |
 | ☐ | C1 | 100µF | battery reservoir | R1C11 | R3C11 |
 | ☐ | C6 | 100µF | battery reservoir | R1C13 | R3C13 |
 | ☐ | C14 | 10nF | mail button filter | R14C2 | R16C2 |
