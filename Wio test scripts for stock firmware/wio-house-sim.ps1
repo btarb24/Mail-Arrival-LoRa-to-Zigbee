@@ -142,11 +142,12 @@ try {
                 $cmd = 0; if ($wantSweep) { $cmd = 1 }
                 $a = [byte[]](@(9, $p[1], $cmd, $v) + $b)
             } else { $a = [byte[]]@(8, $p[1]) }
-            Send-Cmd $sp ('AT+TEST=TXLRPKT,"{0}{1}"' -f (ConvertTo-Hex $a), (Get-Mac $a)) "TX DONE|ERROR" 2000 | Out-Null
+            $said = Send-Cmd $sp ('AT+TEST=TXLRPKT,"{0}{1}"' -f (ConvertTo-Hex $a), (Get-Mac $a)) "TX DONE|ERROR" 2000
             if ($type -eq 6 -and $phase -eq 1) { $sweepAt = (Get-Date).AddSeconds(5); $wantSweep = $false }
             Send-Cmd $sp "AT+TEST=RXLRPKT" "RXLRPKT|ERROR" | Out-Null
         }
 
+        if (-not $Mute -and "$said" -notmatch "TX DONE") { Write-Log "  ANSWER NOT SENT. This PC's Wio said: $($said -join ' / ')" }
         $what = $types[$type]
         $d = ($p[3] -shr 2) -band 3
         if ($type -eq 1) { $what = "{0} door {1}" -f $doors[$d], $events[($p[3] -shr 4) -band 3] }

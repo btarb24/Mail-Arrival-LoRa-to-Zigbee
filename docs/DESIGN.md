@@ -180,8 +180,14 @@ Every packet ends with a 4-byte AES-CMAC signature using a shared key. A packet 
   2. The mailbox sends type 6, phase 1. The house acks it. If it repeats, ack again and restart the clock.
   3. 5 s after the ack, four 25 s slots begin: SF7, SF8, SF9, SF10. Each has 40 unacked test packets (phase 2), cycling 14, 8, 5, 2 and 0 dBm. Byte 1 is the packet number (0–39) and byte 2 is SF − 7.
   4. The house returns to the normal SF, and the mailbox sends phase 3, which is acked. Door events during a sweep are sent afterwards.
+- **Recover a stuck Wio:** on 27 December 2026 the stock Wio stopped accepting commands but kept receiving and printing packets, so the mailbox got no acks. The cause is unknown. Its RESET button cleared it, with no power cut.
+  1. Wire a spare ESP32 pin to the Wio's RST. Pull it low to reset, and otherwise leave it floating (open-drain), never driven high.
+  2. Every command gets a reply. If one doesn't, try once more, then pulse RST.
+  3. A reset leaves test mode, so set it all up again: `AT+MODE=TEST`, the `RFCFG` line, then `AT+TEST=RXLRPKT`.
+  4. Send a check command every few minutes when idle, then `AT+TEST=RXLRPKT` again, so a stuck Wio is found before a message arrives.
+  5. The mailbox's first round of tries lasts about 15 s, so finish the reset and setup well within that.
 
-[`wio-house-sim.ps1`](../Wio%20test%20scripts%20for%20stock%20firmware/wio-house-sim.ps1) does all of this from a PC except changing SF for normal messages.
+[`wio-house-sim.ps1`](../Wio%20test%20scripts%20for%20stock%20firmware/wio-house-sim.ps1) does all of this from a PC except changing SF for normal messages and recovering a stuck Wio.
 
 ## Home Assistant (ZHA) entities
 
