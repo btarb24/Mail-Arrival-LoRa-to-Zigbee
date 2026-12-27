@@ -61,8 +61,8 @@ Not used: the onboard BOOT and RESET buttons (the enclosure is sealed), a debug 
   - A door opened during its cooldown gives one short yellow blip.
   - Check-ins and "abandoned" messages don't light them.
   - Stay-awake time 0 turns the LEDs off.
-- **Camera LED:** flashes 500 ms on, 500 ms off while the package door is open. It's capped at the configured max-on minutes; 0 turns it off.
-- **Buzzer:** chirps after a door opens. Settings live in one config byte.
+- **Camera LED:** flashes 500 ms on, 500 ms off while the package door is open. It's capped at the configured max-on minutes; 0 turns it off. It's dark while the radio is sending.
+- **Buzzer:** chirps after a door opens. Settings live in one config byte. It never sounds while the radio is sending.
 - **Logging:** serial log over the Wio's USB, only while USB is detected.
 - **Link:**
   - Default SF9, starting at 14 dBm and ramping on retries up to the max power.
@@ -95,6 +95,10 @@ Not used: the onboard BOOT and RESET buttons (the enclosure is sealed), a debug 
 - **SF fallback:** if an SF other than 9 gets no answer, 3 more tries go out on SF9. If one works, the mailbox stays on SF9 until the house sends new settings.
 - **A door already open at power-up** is reported in the boot message, with no separate "opened". "Abandoned" follows after the abandoned time.
 - **Buzzer patterns:** 0 one short, 1 two, 2 three, 3 one long, 4 two long, 5 trill, 6 short-long, 7 two seconds.
+- **The buzzer and camera LED stay off while the radio is sending,** retries and sweeps included, so their current doesn't add to the radio's on the small battery. Listening for the ack isn't affected.
+  - A beep that's due during a send waits for the send to finish. A send that's due during a beep waits for the beep to finish. This has been so since the first version.
+  - The camera LED goes dark for each send (about 0.2 s on SF9), then carries on with the same flashing pattern and max-on time. Added in firmware 1.7.
+  - Why: in the battery dip tests on 27 December 2026 (firmware 1.6), the lowest voltage was 3.33 V for the wake button at full power, 3.18 V for a package door opening at normal power, and 3.08 V for a package door opening at full power. Repeated the same day with this guard in place, a package door opening at full power gave 3.20 V with the buzzer on and 3.11 V with it off, so the buzzer isn't the cause. The dip comes from the radio itself, and readings vary by about 0.1 V from run to run.
 - **Internal:**
   - An input must be steady for 20 ms to count.
   - There's a random pause of 0.1 to 0.6 s between tries.

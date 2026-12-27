@@ -30,7 +30,8 @@ static int fails, n_tx, buzz_ticks, cam_flashes, cam_ticks, y_ticks, g_ticks; st
 
 uint32_t plat_now(void) { return T; }
 uint8_t plat_inputs(void) { return in; }
-void plat_leds(bool y, bool g, bool c) { if (c && !cam) cam_flashes++; yl = y; gl = g; cam = c; }
+void plat_leds(bool y, bool g, bool c) { if (c && tx.on) { fails++; printf("  FAIL camera LED on during TX\n"); }
+    if (c && !cam) cam_flashes++; yl = y; gl = g; cam = c; }
 void plat_buzzer(bool on) { if (on && tx.on) { fails++; printf("  FAIL buzzer started during TX\n"); } buzzer = on; }
 void plat_measure(uint16_t *mv, int8_t *c) { *mv = 3650; *c = -12; }
 uint32_t plat_random(void) { return (uint32_t)rand(); }
@@ -41,6 +42,7 @@ void plat_log(const char *f, ...) {
 bool plat_radio_send(const uint8_t *b, uint8_t len, uint8_t sf, int8_t dbm) {
     if (len != 14 || tx.on) { fails++; printf("  FAIL bad send\n"); }
     if (buzzer) { fails++; printf("  FAIL TX during buzzer\n"); }
+    if (cam) { fails++; printf("  FAIL TX started with the camera LED on\n"); }
     memcpy(tx.b, b, 14); tx.sf = sf; tx.dbm = dbm; tx.on = true; tx.at = T + app_airtime(sf, 14);
     tx_ticks += app_airtime(sf, 14);
     listening = false; asleep = false; n_tx++;
@@ -194,6 +196,12 @@ int main(int argc, char **argv) {
     CHECK(log_is("boot,pkg opened,pkg abandoned")); CHECK(cam_flashes >= 599 && cam_flashes <= 601); CHECK(!cam);
     CHECK(cam_ticks > (int)SEC(298) && cam_ticks < (int)SEC(302));
     set(IN_PKG_OPEN, 0); run(SEC(20)); CHECK(!H.open[1]);
+
+    start("package door with the house offline: no buzzer or camera LED while sending, flashing carries on");
+    H.up = false; set(IN_PKG_OPEN, 1); run(MIN(1));
+    CHECK(n_tx > 7 && buzz_ticks > (int)MS(190) && buzz_ticks < (int)MS(210));
+    CHECK(cam_flashes >= 55 && cam_ticks > (int)SEC(26) && cam_ticks < (int)SEC(30));
+    run(MIN(11)); CHECK(!cam); set(IN_PKG_OPEN, 0);
 
     start("suppressed opening that is then left open");
     set(IN_MAIL_OPEN, 1); run(SEC(5)); set(IN_MAIL_OPEN, 0); run(SEC(20)); set(IN_MAIL_OPEN, 1); run(MIN(6));

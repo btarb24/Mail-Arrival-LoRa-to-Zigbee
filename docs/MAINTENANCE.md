@@ -62,7 +62,7 @@ Reflash header J4, from the USB side: **DIO, DLK, RST, GND**.
 | Yellow flicker | Sending |
 | Green | The house answered |
 | Yellow blinking fast | Every try failed. No answer from the house |
-| Camera LED flashing about once a second | Package door is open. Stops after the set time |
+| Camera LED flashing about once a second | Package door is open. It skips briefly while the radio sends. Stops after the set time |
 | Buzzer chirp | About 1 second after the package door opens. Can be changed in Home Assistant |
 | Wake button (front) | Wakes the unit and fetches pending settings |
 | "Mail collected" and "Packages collected" buttons | Turn off "has mail" or "has packages" in Home Assistant. Those stay on until the button is pressed |
@@ -85,7 +85,7 @@ Plug in USB and open its serial port at 115200 baud. The unit notices USB by its
 | Battery | About 3.6 to 3.7 V (3.67 V when new) |
 | 3V3 pin to GND | About 3.3 V |
 | 5V pin to GND | About 5.07 V with USB in, near 0 without |
-| Lowest battery voltage while sending, room temperature | Above 3.0 V. Breadboard prototype, 27 December 2026: 3.18 V on a normal package door opening, 3.08 V at full power with the buzzer and camera LED running. Not measured in the cold |
+| Lowest battery voltage while sending, room temperature | Above 3.0 V. Breadboard prototype, 27 December 2026: 3.18 to 3.26 V at normal power and 3.08 to 3.33 V at full power, over seven readings. The buzzer makes no difference. Not measured in the cold |
 | Sleep current, bare Wio | 1.4 µA (measured December 2026) |
 | Sleep current, breadboard prototype with the final firmware | 3.0 to 3.1 µA (measured 27 December 2026, 71 °F, 35% humidity) |
 | Sleep current, finished board, both doors shut | About 3 µA. Measured: ________ |

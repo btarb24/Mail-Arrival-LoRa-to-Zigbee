@@ -81,6 +81,7 @@ static bool cam_done;
 
 static bool due(uint32_t t) { return (int32_t)(now - t) >= 0; }
 static void need(uint32_t t) { if ((int32_t)(t - nxt) < 0) nxt = t; }
+static bool on_air(void) { return lk.state == L_TX || lk.state == L_SWEEP_TX; }
 static bool linked_busy(void) { return lk.state != L_IDLE; }
 static bool no_answer(void) {                /* offline, or at least one try has just failed */
     return lk.offline || (lk.attempt && (lk.state == L_TX || lk.state == L_ACK || lk.state == L_GAP));
@@ -143,8 +144,9 @@ static void leds_poll(void) {
         if (t >= MIN(R->cfg.camera_min)) cam_done = true;
         else {
             uint32_t ph = t % SEC(1);
-            cam = ph < CAMERA_ON;
-            need(now + (cam ? CAMERA_ON : SEC(1)) - ph);
+            bool lit = ph < CAMERA_ON;
+            cam = lit && !on_air();              /* dark while sending, to keep the battery load down */
+            need(now + (lit ? CAMERA_ON : SEC(1)) - ph);
         }
     }
     plat_leds(y, g, cam);
@@ -162,7 +164,7 @@ static void buzzer_poll(void) {
     while (bz.armed && due(bz.at)) {
         uint16_t len = PATTERNS[bz.pat][bz.step];
         bool on = len && !(bz.step & 1);
-        if (on && (lk.state == L_TX || lk.state == L_SWEEP_TX)) return;   /* resumes on tx done */
+        if (on && on_air()) return;   /* resumes on tx done */
         plat_buzzer(on);
         bz.on = on;
         if (!len) { bz.armed = false; return; }
@@ -370,6 +372,7 @@ static void start_try(void) {
     if (m->tries < 255) m->tries++;
     lk.state = L_TX;
     lk.at = now + app_airtime(lk.sf, 14) + SEC(1);
+    leds_poll();                             /* camera LED off before the radio starts */
     if (!plat_radio_send(p, 14, lk.sf, lk.dbm)) app_on_tx_fail();
 }
 
@@ -506,6 +509,7 @@ static void sweep_step(void) {
     sw.n++;
     lk.state = L_SWEEP_TX;
     lk.at = now + app_airtime(7 + sw.slot, 14) + SEC(1);
+    leds_poll();
     if (!plat_radio_send(p, 14, 7 + sw.slot, dbm)) app_on_tx_fail();
 }
 
