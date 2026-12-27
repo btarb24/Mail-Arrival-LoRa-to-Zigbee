@@ -49,7 +49,7 @@ Not used: the onboard BOOT and RESET buttons (the enclosure is sealed), a debug 
 - **"Wake and fetch" button:** sends "awake, send anything pending". The house replies with the current config.
 - **"Collected" buttons:** "Mail collected" at the mailbox and "Packages collected" in the package hut. Each one tells the house that someone has picked up what was there.
   - The button is behind its door, so a press always comes shortly after that door's "opened" message. It's never blocked by the cooldown, by the door being open, or by a message sent moments before.
-  - If the "opened" message is still being sent or retried, the mailbox keeps the press and sends it next. "Opened" always goes first, so a late retry can't turn "has mail" back on.
+  - A press clears every earlier message about that door that's still waiting, since they no longer matter. If one of them is being sent at that moment, it finishes that round of tries first and is then dropped, so a late retry can't turn "has mail" back on.
   - It ends that door's cooldown, starting when the door is next closed. A carrier who comes minutes after you've collected still counts as new mail.
   - It wakes the unit if it's asleep, and retries like a door event.
 - **Daily check-in:** at a configurable interval in hours. Carries door states and battery.
@@ -69,13 +69,28 @@ Not used: the onboard BOOT and RESET buttons (the enclosure is sealed), a debug 
   - An SF change uses a handshake with fallback to SF9.
 
 **Details settled while writing the firmware (December 2026):**
-- **Nothing is dropped when the house is silent.** After the retries fail, the message stays queued and is tried again after 1, 5, 15 and 60 minutes, then every 3 hours. A new door or button event tries again at once. Up to 12 messages wait, in order. Only the wake button's message and the sweep messages are given up.
+- **Messages wait when the house is silent.** After the retries fail, the message stays queued and is tried again after 1, 5, 15 and 60 minutes, then every 3 hours. A new door or button event tries again at once. Up to 12 messages wait, in order. The wake button's message and the sweep messages aren't kept.
+- **A new "opened" or "collected" clears every earlier waiting message about that door.** An opening hidden by the cooldown sends nothing, so it clears nothing.
+- **When the queue is full, the oldest message is thrown away.** The boot message is the exception, because it clears the house's duplicate check.
 - **"Closed" is sent only if the house believes the door is open,** so an opening hidden by the cooldown doesn't send a stray "closed".
 - **After "collected", the cooldown ends 10 s after the door shuts,** so a bouncing door isn't taken for new mail.
-- **Runaway guard:** after 30 door or button messages in a burst, only one every 5 minutes gets through, so a wet button can't flatten the battery.
 - **Resets:** queued messages and settings survive a watchdog or button reset, but not a dead battery. The watchdog restarts the chip within about 32 s of a hang.
-- **Retry power:** 3 dB more on each retry, up to the max.
+- **Retry power:** 3 dB more on each retry, up to the max, even with auto-power off.
+- **Retry rounds:** the first round is 7 tries (1 + the retries setting). After a failed round, each later one is 2 tries at max power until the house answers.
+- **Cooldown timing:** it runs from the first opening, and later openings don't extend it. It starts even if the house never answered. A reset clears it.
+- **An opening during the cooldown** still chirps the buzzer, flashes the camera LED and can still send "abandoned".
+- **SF fallback:** if an SF other than 9 gets no answer, 3 more tries go out on SF9. If one works, the mailbox stays on SF9 until the house sends new settings.
+- **A door already open at power-up** is reported in the boot message, with no separate "opened". "Abandoned" follows after the abandoned time.
 - **Buzzer patterns:** 0 one short, 1 two, 2 three, 3 one long, 4 two long, 5 trill, 6 short-long, 7 two seconds.
+- **Internal:**
+  - An input must be steady for 20 ms to count.
+  - There's a random pause of 0.1 to 0.6 s between tries.
+  - The boot message goes ahead of waiting messages.
+  - Repeat wake-button presses merge into one if one is already waiting.
+  - If a door shuts while its message is being sent, a "closed" follows to correct the house.
+  - The chip wakes at least every 16 s to reset the watchdog.
+  - If the clock crystal fails, it uses the less accurate internal clock.
+  - If the radio reports a fault, it's reset automatically.
 
 ## Defaults (first boot, until the house sends a config)
 
