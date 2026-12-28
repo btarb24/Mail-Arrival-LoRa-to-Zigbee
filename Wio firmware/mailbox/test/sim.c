@@ -33,7 +33,7 @@ uint8_t plat_inputs(void) { return in; }
 void plat_leds(bool y, bool g, bool c) { if (c && tx.on) { fails++; printf("  FAIL camera LED on during TX\n"); }
     if (c && !cam) cam_flashes++; yl = y; gl = g; cam = c; }
 void plat_buzzer(bool on) { if (on && tx.on) { fails++; printf("  FAIL buzzer started during TX\n"); } buzzer = on; }
-void plat_measure(uint16_t *mv, int8_t *c) { *mv = 3650; *c = -12; }
+void plat_measure(uint16_t *mv, int16_t *c) { *mv = 3650; *c = -123; }
 uint32_t plat_random(void) { return (uint32_t)rand(); }
 void plat_log(const char *f, ...) {
     if (!verbose) return;
@@ -71,6 +71,8 @@ static void house_rx(void) {
     if (!H.up || tx.sf != house_sf() || rand() % 100 < loss_up) return;
     aes_cmac(KEY, p, 10, mac);
     CHECK(!memcmp(mac, p + 10, 4));
+    CHECK((int8_t)p[9] * 10 + (p[0] >> 4) == -123);              /* temperature: whole degrees + tenths */
+    p[0] &= 15;
     H.last_rx = T; H.up_total++;
     if (p[0] == 6 && (p[3] >> 6) == 2) { H.sweep_pkts++; return; }
     if (p[0] == 4 && !(H.seen && p[1] == H.last)) H.seen = false;

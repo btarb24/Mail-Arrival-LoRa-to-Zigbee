@@ -5,6 +5,7 @@
 #include "cmac.h"
 #include <string.h>
 #include <stddef.h>
+#include <stdlib.h>
 
 enum { M_DOOR = 1, M_CHECKIN, M_FETCH, M_BOOT, M_APPLIED, M_SWEEP, M_COLLECTED, M_ACK = 8, M_ACKCFG = 9 };
 enum { EV_OPENED = 0, EV_CLOSED, EV_ABANDONED };
@@ -68,7 +69,7 @@ static struct {
     bool offline;                   /* a whole round went unanswered, and nothing was acked since */
     uint32_t at, hard, next_at;     /* at: this state's deadline */
     uint16_t mv;
-    int8_t temp;
+    int16_t temp;                                /* 0.1 °C */
 } lk;
 
 static struct { uint8_t slot, n; uint32_t t0; } sw;
@@ -344,14 +345,16 @@ static void timers_poll(void) {
 
 static void build(uint8_t *p, uint8_t type, uint8_t seq, uint8_t tries, uint8_t doors, int8_t dbm) {
     int b = ((int)lk.mv - 2000) / 10;
+    int t = lk.temp < -1280 ? -1280 : lk.temp > 1279 ? 1279 : lk.temp;
+    int tenths = (t % 10 + 10) % 10;         /* always up from the whole degrees: -0.3 is -1 and 7 tenths */
     uint8_t mac[16];
-    p[0] = type; p[1] = seq; p[2] = tries; p[3] = doors;
+    p[0] = (uint8_t)(type | tenths << 4); p[1] = seq; p[2] = tries; p[3] = doors;
     p[4] = (uint8_t)(b < 0 ? 0 : b > 255 ? 255 : b);
     p[5] = (uint8_t)dbm;
     p[6] = R->cfg_ver;
     p[7] = R->ack_rssi;
     p[8] = (uint8_t)R->ack_snr4;
-    p[9] = (uint8_t)lk.temp;
+    p[9] = (uint8_t)((t - tenths) / 10);
     aes_cmac(key, p, 10, mac);
     memcpy(p + 10, mac, 4);
 }
@@ -584,7 +587,8 @@ uint32_t app_poll(void) {
 void app_status(void) {
     if (!R) return;                          /* USB was already in at power-up */
     plat_measure(&lk.mv, &lk.temp);
-    plat_log("firmware %s, key %s, battery %u mV, %d C", FW_VERSION, has_key ? "set" : "NOT SET", lk.mv, lk.temp);
+    plat_log("firmware %s, key %s, battery %u mV, %s%d.%d C", FW_VERSION, has_key ? "set" : "NOT SET", lk.mv,
+             lk.temp < 0 ? "-" : "", abs(lk.temp) / 10, abs(lk.temp) % 10);
     plat_log("mail %s, package %s, inputs 0x%02X", R->doors & 1 ? "OPEN" : "closed", R->doors & 2 ? "OPEN" : "closed", plat_inputs());
     plat_log("config %u: cooldown %u/%u min, abandoned %u min, LEDs %u s, check-in %u h, buzzer 0x%02X, camera %u min",
              R->cfg_ver, R->cfg.cooldown_min[0], R->cfg.cooldown_min[1], R->cfg.abandoned_min, R->cfg.stay_s,

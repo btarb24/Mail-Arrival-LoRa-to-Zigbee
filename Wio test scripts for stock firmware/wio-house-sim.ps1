@@ -125,7 +125,7 @@ try {
         $p = ConvertFrom-Hex $h
         if ((Get-Mac $p[0..9]) -ne $h.Substring(20, 8).ToUpper()) { Write-Log "Ignored: wrong signature. Is the same key set in the hut?"; continue }
 
-        $type = [int]$p[0]; $phase = $p[3] -shr 6
+        $type = $p[0] -band 15; $phase = $p[3] -shr 6
         if ($type -eq 6 -and $phase -eq 2) {
             $k = "{0}|{1}" -f (7 + $p[2]), (Get-Signed $p[5])
             if (-not $stats.ContainsKey($k)) { $stats[$k] = New-Object System.Collections.ArrayList }
@@ -157,8 +157,8 @@ try {
         $last = [int]$p[1]
         $open = @(); if ($p[3] -band 1) { $open += "mail" }; if ($p[3] -band 2) { $open += "package" }
         if (-not $open) { $open = @("none") }
-        Write-Log ("{0,-24}{1} seq {2} try {3} | {4} dBm, RSSI {5}, SNR {6} | battery {7:N2} V, {8} C | open: {9} | settings v{10}" -f `
-            $what, $dup, $p[1], ($p[2] + 1), (Get-Signed $p[5]), $rssi, $snr, (2 + $p[4] / 100), (Get-Signed $p[9]), ($open -join "+"), $p[6])
+        Write-Log ("{0,-24}{1} seq {2} try {3} | {4} dBm, RSSI {5}, SNR {6} | battery {7:N2} V, {8:N1} C | open: {9} | settings v{10}" -f `
+            $what, $dup, $p[1], ($p[2] + 1), (Get-Signed $p[5]), $rssi, $snr, (2 + $p[4] / 100), ((Get-Signed $p[9]) + ($p[0] -shr 4) / 10), ($open -join "+"), $p[6])
 
         if ($type -eq 6 -and $phase -eq 3) {
             Write-Log "SF   Power  Received   AvgRSSI  AvgSNR  (8 of each were sent)"

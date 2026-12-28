@@ -61,7 +61,6 @@ class HutCluster(CustomCluster):
         hut_online: Final = ZCLAttributeDef(id=0x0004, type=t.Bool, access="rp")
         last_event: Final = ZCLAttributeDef(id=0x0005, type=t.CharacterString, access="rp")
         battery: Final = ZCLAttributeDef(id=0x0006, type=t.uint16_t, access="rp")
-        temperature: Final = ZCLAttributeDef(id=0x0007, type=t.int8s, access="rp")
         uplink_rssi: Final = ZCLAttributeDef(id=0x0008, type=t.int16s, access="rp")
         uplink_snr: Final = ZCLAttributeDef(id=0x0009, type=t.int8s, access="rp")
         downlink_rssi: Final = ZCLAttributeDef(id=0x000A, type=t.int16s, access="rp")
@@ -73,6 +72,7 @@ class HutCluster(CustomCluster):
         log_line: Final = ZCLAttributeDef(id=0x0010, type=t.CharacterString, access="rp")
         settings_applied: Final = ZCLAttributeDef(id=0x0011, type=t.Bool, access="rp")
         last_sweep: Final = ZCLAttributeDef(id=0x0012, type=t.CharacterString, access="rp")
+        temperature: Final = ZCLAttributeDef(id=0x0013, type=t.int16s, access="rp")  # 0.1 °C
 
         mail_cooldown: Final = ZCLAttributeDef(id=0x0100, type=t.uint8_t, access="rwp")
         package_cooldown: Final = ZCLAttributeDef(id=0x0101, type=t.uint8_t, access="rwp")
@@ -115,7 +115,7 @@ quirk.sensor(
     translation_key="hut_battery", fallback_name="Hut battery",
 )
 quirk.sensor(
-    "temperature", CLUSTER, suggested_display_precision=0, unit="°C",
+    "temperature", CLUSTER, divisor=10, suggested_display_precision=1, unit="°C",
     device_class=SensorDeviceClass.TEMPERATURE, state_class=SensorStateClass.MEASUREMENT,
     translation_key="mailbox_temperature", fallback_name="Mailbox temperature",
 )

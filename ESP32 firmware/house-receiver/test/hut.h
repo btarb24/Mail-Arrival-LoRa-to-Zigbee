@@ -14,3 +14,4 @@ uint32_t airtime_ms(uint8_t sf, uint8_t len);
 uint8_t hut_sf(void), hut_cfg_ver(void), hut_queue(void), hut_cooldown(void), hut_doors(void);
 int8_t hut_start_dbm(void);
 extern bool hut_verbose;
+extern int hut_temp;

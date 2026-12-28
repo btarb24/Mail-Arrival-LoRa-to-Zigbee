@@ -1,6 +1,7 @@
 #include "house.h"
 #include "cmac.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
 
@@ -75,8 +76,8 @@ static uint8_t lim(uint8_t v, uint8_t lo, uint8_t hi) { return v < lo ? lo : v >
 static int8_t dbm(uint8_t raw) { int8_t v = (int8_t)raw; return v < -9 ? -9 : v > 22 ? 22 : v; }
 
 enum {
-    A_MAIL_DOOR = 0x0000, A_PKG_DOOR, A_HAS_MAIL, A_HAS_PKG, A_ONLINE, A_EVENT, A_BATT, A_TEMP,
-    A_UP_RSSI, A_UP_SNR, A_DN_RSSI, A_DN_SNR, A_LINK, A_RECEIVED, A_DUP, A_MISSED, A_LOG, A_APPLIED, A_SWEEP,
+    A_MAIL_DOOR = 0x0000, A_PKG_DOOR, A_HAS_MAIL, A_HAS_PKG, A_ONLINE, A_EVENT, A_BATT, A_OLD_TEMP,     /* 1.0 sent whole degrees */
+    A_UP_RSSI, A_UP_SNR, A_DN_RSSI, A_DN_SNR, A_LINK, A_RECEIVED, A_DUP, A_MISSED, A_LOG, A_APPLIED, A_SWEEP, A_TEMP10,
     A_MAIL_COOL = 0x0100, A_PKG_COOL, A_ABANDON, A_STAY, A_CAMERA, A_CHECKIN, A_START_DBM, A_MAX_DBM, A_RETRIES,
     A_SF, A_AUTO_SF, A_AUTO_PWR, A_BZ_MAIL, A_BZ_PKG, A_BZ_DELAY, A_BZ_PATTERN, A_RUN_SWEEP,
 };
@@ -215,7 +216,7 @@ void house_packet(const uint8_t *p, uint8_t len, int rssi, int snr) {
     aes_cmac(key, p, 10, mac);
     if (memcmp(mac, p + 10, 4)) { house_log("ignored a packet with a wrong signature. Is the hut's key the same?"); return; }
 
-    uint8_t type = p[0], seq = p[1], try = p[2], door = (p[3] >> 2) & 3, event = (p[3] >> 4) & 3, phase = p[3] >> 6;
+    uint8_t type = p[0] & 15, seq = p[1], try = p[2], door = (p[3] >> 2) & 3, event = (p[3] >> 4) & 3, phase = p[3] >> 6;
     int8_t sent_dbm = (int8_t)p[5];
     if (type < M_DOOR || type > M_COLLECTED || ((type == M_DOOR || type == M_COLLECTED) && (door < 1 || door > 2))) return;
     if (type == M_SWEEP && phase == SW_PACKET) {
@@ -237,7 +238,7 @@ void house_packet(const uint8_t *p, uint8_t len, int rssi, int snr) {
     H.hut_ver = p[6];
     H.doors = p[3] & 3;                                          /* a retry carries the latest door states too */
     H.batt_mv = (uint16_t)(2000 + 10 * p[4]);
-    H.temp = (int8_t)p[9];
+    H.temp = (int8_t)p[9]; H.temp_tenths = lim(p[0] >> 4, 0, 9);   /* a hut before 1.9 sends 0 tenths */
     H.up_rssi = (int16_t)rssi; H.up_snr = (int8_t)snr;
     if (p[7]) { H.dn_rssi = (int16_t)-p[7]; H.dn_snr4 = (int8_t)p[8]; }
     H.received++;
@@ -260,9 +261,10 @@ void house_packet(const uint8_t *p, uint8_t len, int rssi, int snr) {
     }
     H.seen = 1; H.last_seq = seq; H.last_try = try;
 
+    int t = house_temp();
     if (dup) house_log("message %u again (try %u), answered", seq, try + 1u);
-    else ha_log("%s #%u try%u SF%u %ddBm %d/%d %u.%02uV %dC", H.event, seq, try + 1u, listen_sf, sent_dbm,
-                rssi, snr, H.batt_mv / 1000, H.batt_mv % 1000 / 10, H.temp);
+    else ha_log("%s #%u try%u SF%u %ddBm %d/%d %u.%02uV %s%d.%dC", H.event, seq, try + 1u, listen_sf, sent_dbm,
+                rssi, snr, H.batt_mv / 1000, H.batt_mv % 1000 / 10, t < 0 ? "-" : "", abs(t) / 10, abs(t) % 10);
 
     if (type == M_SWEEP) {
         if (phase == SW_START) { memset(&sw, 0, sizeof sw); sw.on = true; sw.t0 = plat_ms() + SWEEP_LEAD; }
@@ -285,6 +287,7 @@ void house_packet(const uint8_t *p, uint8_t len, int rssi, int snr) {
 
 /* ---- start and timers ---- */
 
+int house_temp(void) { return H.temp * 10 + H.temp_tenths; }
 void house_set_key(const uint8_t k[16]) { memcpy(key, k, 16); has_key = true; }
 
 void house_init(const uint8_t k[16], const saved_t *saved, uint8_t random_ver) {
@@ -292,7 +295,7 @@ void house_init(const uint8_t k[16], const saved_t *saved, uint8_t random_ver) {
     memset(&sw, 0, sizeof sw); memset(&win, 0, sizeof win);
     log_head = log_n = 0; log_now[0] = 0;
     if (k) house_set_key(k);
-    if (saved && saved->magic == SAVE_MAGIC) H = *saved;
+    if (saved && saved->magic == SAVE_MAGIC) { H = *saved; H.temp_tenths = lim(H.temp_tenths, 0, 9); }
     else {
         memset(&H, 0, sizeof H);
         H.magic = SAVE_MAGIC;
@@ -336,7 +339,7 @@ bool house_take_dirty(void) { bool d = dirty; dirty = false; return d; }
 
 const attr_t ATTRS[] = {
     {A_MAIL_DOOR, T_BOOL, false}, {A_PKG_DOOR, T_BOOL, false}, {A_HAS_MAIL, T_BOOL, false}, {A_HAS_PKG, T_BOOL, false},
-    {A_ONLINE, T_BOOL, false}, {A_EVENT, T_STR, false}, {A_BATT, T_U16, false}, {A_TEMP, T_I8, false},
+    {A_ONLINE, T_BOOL, false}, {A_EVENT, T_STR, false}, {A_BATT, T_U16, false}, {A_TEMP10, T_I16, false},
     {A_UP_RSSI, T_I16, false}, {A_UP_SNR, T_I8, false}, {A_DN_RSSI, T_I16, false}, {A_DN_SNR, T_I8, false},
     {A_LINK, T_STR, false}, {A_RECEIVED, T_U32, false}, {A_DUP, T_U32, false}, {A_MISSED, T_U32, false},
     {A_LOG, T_STR, false}, {A_APPLIED, T_BOOL, false}, {A_SWEEP, T_STR, false},
@@ -360,7 +363,7 @@ uint8_t attr_get(int i, uint8_t *out) {
     case A_ONLINE:    v = H.online; break;
     case A_EVENT:     s = H.event; break;
     case A_BATT:      v = H.batt_mv; break;
-    case A_TEMP:      v = H.temp; break;
+    case A_TEMP10:    v = house_temp(); break;
     case A_UP_RSSI:   v = H.up_rssi; break;
     case A_UP_SNR:    v = H.up_snr; break;
     case A_DN_RSSI:   v = H.dn_rssi; break;

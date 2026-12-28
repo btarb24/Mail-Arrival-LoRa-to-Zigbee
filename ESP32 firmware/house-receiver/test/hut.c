@@ -19,7 +19,12 @@ uint32_t plat_now(void) { return (uint32_t)((uint64_t)now_ms * 1024 / 1000); }
 uint8_t plat_inputs(void) { return hut_in; }
 void plat_leds(bool y, bool g, bool c) { (void)y; (void)g; (void)c; }
 void plat_buzzer(bool on) { (void)on; }
-void plat_measure(uint16_t *mv, int8_t *c) { *mv = 3650; *c = -12; }
+int hut_temp = -123;                             /* 0.1 °C */
+#ifdef OLD_HUT                                   /* 1.8 and before: whole degrees */
+void plat_measure(uint16_t *mv, int8_t *c) { *mv = 3650; *c = (int8_t)(hut_temp / 10); }
+#else
+void plat_measure(uint16_t *mv, int16_t *c) { *mv = 3650; *c = (int16_t)hut_temp; }
+#endif
 uint32_t plat_random(void) { return (uint32_t)rand(); }
 void plat_log(const char *f, ...) {
     if (!hut_verbose) return;

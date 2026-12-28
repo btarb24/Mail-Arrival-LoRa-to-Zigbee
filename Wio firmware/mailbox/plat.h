@@ -18,7 +18,7 @@ uint32_t plat_now(void);
 uint8_t  plat_inputs(void);
 void     plat_leds(bool yellow, bool green, bool camera);
 void     plat_buzzer(bool on);
-void     plat_measure(uint16_t *batt_mv, int8_t *temp_c);
+void     plat_measure(uint16_t *batt_mv, int16_t *temp_c10);   /* mV, and 0.1 °C */
 uint32_t plat_random(void);
 void     plat_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 

@@ -130,6 +130,12 @@ static void zb(void) {
     }
 }
 static int val(uint16_t id) { return ha[idx(id)][0]; }
+static bool temp_is(int t) {                     /* 0.1 °C */
+#ifdef OLD_HUT
+    t = t / 10 * 10;
+#endif
+    uint8_t *p = ha[idx(0x13)]; return (int16_t)(p[0] | p[1] << 8) == t;
+}
 static bool str_is(uint16_t id, const char *s) { uint8_t *p = ha[idx(id)]; return p[0] == strlen(s) && !memcmp(p + 1, s, p[0]); }
 static void run(uint32_t ms) { while (ms--) { step(); if (now_ms % 50 == 0) zb(); } }
 #define SEC_(x) ((x) * 1000u)
@@ -172,8 +178,15 @@ int main(int argc, char **argv) {
     set(1, 0); run(SEC_(20)); CHECK(!val(2) && !val(0));
     set(2, 1); run(MIN_(6)); CHECK(val(3) && val(1)); CHECK(str_is(5, "Package door left open"));
     press(8); set(2, 0); run(SEC_(20)); CHECK(!val(3) && !val(1)); CHECK(count("Packages collected") == 1);
-    CHECK(H.duplicates == 0 && H.missed == 0); CHECK(ha[idx(6)][0] + 256 * ha[idx(6)][1] == 3650); CHECK((int8_t)val(7) == -12);
+    CHECK(H.duplicates == 0 && H.missed == 0); CHECK(ha[idx(6)][0] + 256 * ha[idx(6)][1] == 3650); CHECK(temp_is(hut_temp));
     printf("  slowest answer started %u ms after the message ended (limit 1500)\n", worst_ack); CHECK(worst_ack < 1000);
+
+    start("temperatures above and below zero");
+    for (int i = 0; i < 9; i++) {
+        hut_temp = (int[]){0, 1, 9, 194, 1000, -1, -3, -10, -299}[i];
+        press(16); run(SEC_(8)); CHECK(temp_is(hut_temp));
+    }
+    hut_temp = -123;
 
     start("lost answers: one event, counted once");
     loss_dn = 100; set(1, 1); run(SEC_(4)); loss_dn = 0; run(SEC_(20));

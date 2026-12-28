@@ -55,6 +55,8 @@ Do these in order, because ZHA only shows the entities if it has the device file
 
 It appears as "Mailbox House receiver". If it only shows LQI and RSSI, the device file wasn't loaded: check the path, restart Home Assistant, then remove the device and add it again.
 
+After replacing `mailbox_hut.py` with a newer one, restart Home Assistant. There's no need to pair again.
+
 Settings changed in Home Assistant wait in the receiver until the hut's next message. Press the hut's wake button to send them right away. "Config status" shows Pending until the hut confirms.
 
 ## Build it yourself

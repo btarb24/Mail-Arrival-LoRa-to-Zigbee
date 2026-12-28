@@ -128,7 +128,7 @@ Every packet ends with a 4-byte AES-CMAC signature using a shared key. A packet 
 
 | Byte | Field | Encoding |
 |---|---|---|
-| 0 | Message type | 1 door event, 2 check-in, 3 button fetch, 4 boot, 5 config applied, 6 sweep, 7 collected |
+| 0 | Message type, temperature tenths | Bits 0–3: 1 door event, 2 check-in, 3 button fetch, 4 boot, 5 config applied, 6 sweep, 7 collected. Bits 4–7: tenths of a °C, 0–9, added to byte 9 (hut 1.9 on; 0 before) |
 | 1 | Sequence number | New message +1. Retries reuse it |
 | 2 | Retry number | 0 = first try. Keeps counting while a message waits out an outage, so a high number means it's old |
 | 3 | Doors | Bit 0 mail open, bit 1 package open, bits 2–3 triggering door or "collected" button (0 none, 1 mail, 2 package), bits 4–5 event (0 opened, 1 closed, 2 abandoned; ignored for type 7), bits 6–7 sweep phase (1 start, 2 test packet, 3 finished) |
@@ -137,7 +137,12 @@ Every packet ends with a 4-byte AES-CMAC signature using a shared key. A packet 
 | 6 | Config version applied | 0 = built-in defaults, after a battery change |
 | 7 | Previous ack RSSI | −dBm |
 | 8 | Previous ack SNR | int8, dB × 4 |
-| 9 | Temperature | int8, °C |
+| 9 | Temperature | int8, whole °C, rounded down. −0.3 °C is −1 here and 7 tenths in byte 0 |
+
+**Temperature:** it comes from the sensor inside the radio chip, so it's the temperature in the box.
+- **Changes** show to about 0.1 or 0.2 °C. One raw step is about 0.3 °C, so the hut averages 64 readings.
+- **The absolute value** can be off by several °C. ST's factory calibration is only good to ±5 °C. A fixed offset can be corrected in Home Assistant.
+- **Versions:** house 1.1 understands every hut version. House 1.0 ignores a hut on 1.9, so update the house first.
 
 **Type 7, collected:** bits 2–3 of byte 3 say which button was pressed, 1 mail or 2 package. Bits 0–1 still carry the door states, and the house acks it like any other message.
 
@@ -225,7 +230,7 @@ All on one device, "Mailbox hut", mapped by a custom ZHA quirk.
   - Has mail, has packages (see below)
   - Mail last collected, packages last collected: the time of each *(proposed)*
   - Battery (V)
-  - Mailbox temperature
+  - Mailbox temperature (one decimal)
   - Mailbox online: problem if nothing is heard for about 26 h
 - **"Has mail" and "has packages":**
 

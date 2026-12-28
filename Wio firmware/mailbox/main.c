@@ -23,6 +23,7 @@
 #define STORE_ADDR  (FLASH_BASE + STORE_PAGE * FLASH_PAGE_SIZE)
 #define STORE_MAGIC 0x31544B42u
 #define GAIN_ONE    10000u
+#define N_TEMP      64                      /* readings to average for the temperature */
 
 typedef struct { uint32_t magic, gain; uint8_t key[16]; uint32_t sum, inv; } store_t;   /* 32 bytes */
 
@@ -205,22 +206,31 @@ static bool store(const uint8_t key[16], uint32_t gain) {
 
 /* ---- battery and temperature ---- */
 
-static uint32_t adc_read(uint32_t ch) {
+static uint32_t adc_sum(uint32_t ch, int n) {
     uint32_t sum = 0;
     LL_ADC_ClearFlag_CCRDY(ADC);
     LL_ADC_REG_SetSequencerChannels(ADC, ch);
     while (!LL_ADC_IsActiveFlag_CCRDY(ADC)) {}
-    for (int i = 0; i < 9; i++) {
+    for (int i = 0; i <= n; i++) {
         LL_ADC_ClearFlag_EOC(ADC);
         LL_ADC_REG_StartConversion(ADC);
         while (!LL_ADC_IsActiveFlag_EOC(ADC)) {}
         uint32_t v = LL_ADC_REG_ReadConversionData12(ADC);
         if (i) sum += v;                    /* skip the first, it may be settling */
     }
-    return sum / 8;
+    return sum;
 }
 
-static uint32_t battery_raw_mv(int8_t *temp) {
+/* ts and ref are sums of the same number of readings, cal1 and cal2 the factory readings at
+   30 and 130 °C. All three calibrations were done at 3.3 V, so the supply voltage cancels out. */
+static int16_t temp_c10(uint32_t ts, uint32_t ref, int32_t ref_cal, int32_t cal1, int32_t cal2) {
+    if (!ref || cal1 == cal2) return 0;
+    int64_t num = ((int64_t)ts * ref_cal - (int64_t)ref * cal1) * (10 * (TEMPSENSOR_CAL2_TEMP - TEMPSENSOR_CAL1_TEMP));
+    int64_t t = num / ((int64_t)ref * (cal2 - cal1)) + 10 * TEMPSENSOR_CAL1_TEMP;
+    return (int16_t)(t < -1280 ? -1280 : t > 1279 ? 1279 : t);
+}
+
+static uint32_t battery_raw_mv(int16_t *temp) {
     __HAL_RCC_ADC_CLK_ENABLE();
     LL_ADC_SetClock(ADC, LL_ADC_CLOCK_SYNC_PCLK_DIV1);
     LL_ADC_SetCommonPathInternalCh(ADC_COMMON, LL_ADC_PATH_INTERNAL_VREFINT | LL_ADC_PATH_INTERNAL_TEMPSENSOR);
@@ -234,7 +244,9 @@ static uint32_t battery_raw_mv(int8_t *temp) {
     LL_ADC_ClearFlag_ADRDY(ADC);
     LL_ADC_Enable(ADC);
     while (!LL_ADC_IsActiveFlag_ADRDY(ADC)) {}
-    uint32_t ref = adc_read(LL_ADC_CHANNEL_VREFINT), ts = adc_read(LL_ADC_CHANNEL_TEMPSENSOR), bat = adc_read(LL_ADC_CHANNEL_3);
+    /* One ADC step is about 0.3 °C, so the temperature needs the average of many readings. */
+    uint32_t refs = adc_sum(LL_ADC_CHANNEL_VREFINT, N_TEMP), ts = adc_sum(LL_ADC_CHANNEL_TEMPSENSOR, N_TEMP);
+    uint32_t bat = adc_sum(LL_ADC_CHANNEL_3, 8) / 8, ref = refs / N_TEMP;
     LL_ADC_Disable(ADC);
     while (LL_ADC_IsEnabled(ADC)) {}
     LL_ADC_DisableInternalRegulator(ADC);
@@ -242,12 +254,11 @@ static uint32_t battery_raw_mv(int8_t *temp) {
     __HAL_RCC_ADC_CLK_DISABLE();
     if (!ref) ref = 1;
     uint32_t vdda = __LL_ADC_CALC_VREFANALOG_VOLTAGE(ref, LL_ADC_RESOLUTION_12B);
-    int32_t t = __LL_ADC_CALC_TEMPERATURE(vdda, ts, LL_ADC_RESOLUTION_12B);
-    if (temp) *temp = (int8_t)(t < -128 ? -128 : t > 127 ? 127 : t);
+    if (temp) *temp = temp_c10(ts, refs, *VREFINT_CAL_ADDR, *TEMPSENSOR_CAL1_ADDR, *TEMPSENSOR_CAL2_ADDR);
     return bat * vdda * 2 / 4095;
 }
 
-void plat_measure(uint16_t *mv, int8_t *temp) {
+void plat_measure(uint16_t *mv, int16_t *temp) {
     const store_t *s = stored();
     *mv = (uint16_t)(battery_raw_mv(temp) * (s ? s->gain : GAIN_ONE) / GAIN_ONE);
 }

@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include "wio.h"
 
-#define FW_VERSION "1.0"
+#define FW_VERSION "1.1"
 
 typedef struct {                /* same order as downlink bytes 4..14 */
     uint8_t mail_cooldown, pkg_cooldown, abandoned_min, stay_s;
@@ -28,14 +28,17 @@ typedef struct {                /* kept in flash through restarts; change SAVE_M
     uint8_t  seen, last_seq, last_try, doors, has;      /* doors and has: bit0 mail, bit1 package */
     uint8_t  online, want_sweep;
     uint16_t batt_mv;
-    int8_t   temp, up_snr, dn_snr4;
+    int8_t   temp, up_snr, dn_snr4;                     /* temp: whole °C, rounded down */
+    uint8_t  temp_tenths;       /* added in 1.1 in a gap, so the layout is still 1.0's */
     int16_t  up_rssi, dn_rssi;
     uint32_t received, duplicates, missed;
     char     event[24], link[32], sweep[48];
 } saved_t;
 
 extern saved_t H;
+_Static_assert(offsetof(saved_t, temp_tenths) == 31 && offsetof(saved_t, up_rssi) == 32, "saved_t moved: change SAVE_MAGIC");
 
+int  house_temp(void);          /* 0.1 °C */
 void house_init(const uint8_t key[16], const saved_t *saved, uint8_t random_ver);   /* key and saved may be NULL */
 void house_set_key(const uint8_t key[16]);
 void house_poll(void);

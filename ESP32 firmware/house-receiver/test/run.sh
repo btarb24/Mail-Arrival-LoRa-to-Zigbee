@@ -1,13 +1,13 @@
 #!/bin/sh
 # Builds the PC test and runs it, in parallel. Needs gcc (Linux, WSL or macOS).
-# Usage: test/run.sh ["path to the hut firmware folder"]
+# Usage: test/run.sh ["path to the hut firmware folder"]    CFLAGS=-DOLD_HUT for a hut before 1.9
 cd "$(dirname "$0")" || exit 1
 HUT="${1:-../../../Wio firmware/mailbox}"
 B=${BUILD:-$(mktemp -d)}
 build() {
     out=$1; shift
     for f in ../main/house.c ../main/wio.c ../main/cmac.c "$HUT/app.c" hut.c sim.c; do
-        gcc -std=gnu11 -Wall -Wextra -O2 "$@" -I"$HUT" -I../main -c "$f" -o "$B/$out-$(basename "$f").o" || exit 1
+        gcc -std=gnu11 -Wall -Wextra -O2 $CFLAGS "$@" -I"$HUT" -I../main -c "$f" -o "$B/$out-$(basename "$f").o" || exit 1
     done
     gcc "$@" "$B/$out"-*.o -o "$B/$out" || exit 1
 }

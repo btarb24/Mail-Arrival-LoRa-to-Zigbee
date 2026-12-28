@@ -1,6 +1,7 @@
 /* House receiver: ESP32-C6 with a stock Wio-E5 mini. Wiring: hardware/house-wiring.md.
    One task does the Wio, the messages and the console; the Zigbee library has its own. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
 #include "freertos/FreeRTOS.h"
@@ -62,7 +63,9 @@ static void command(char *s) {
     } else if (!strcmp(s, "status")) {
         printf("firmware %s, key %s, Wio %s, Zigbee %s\n", FW_VERSION, has_key ? "set" : "NOT SET",
                wio_ok() ? "OK" : "NOT ANSWERING", zb_joined() ? "joined" : "not joined");
-        printf("hut %s, last event: %s, battery %u mV, %d C, SF%u\n", H.online ? "online" : "not heard", H.event, H.batt_mv, H.temp, H.sf);
+        int t = house_temp();
+        printf("hut %s, last event: %s, battery %u mV, %s%d.%d C, SF%u\n", H.online ? "online" : "not heard", H.event, H.batt_mv,
+               t < 0 ? "-" : "", abs(t) / 10, abs(t) % 10, H.sf);
         printf("mail door %s, package door %s, has mail %s, has packages %s\n", H.doors & 1 ? "open" : "closed", H.doors & 2 ? "open" : "closed",
                H.has & 1 ? "yes" : "no", H.has & 2 ? "yes" : "no");
         printf("settings v%u (hut has v%u), received %lu, repeats %lu, missed %lu\n", H.ver, H.hut_ver,
