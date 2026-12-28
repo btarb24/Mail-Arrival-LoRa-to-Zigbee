@@ -16,10 +16,23 @@ All five ESP32 pins are on the same header, near the USB end. In order they are 
 
 Parts: 3× 1 kΩ resistors and one USB-C cable with a 5 V, 1 A or larger charger.
 
+## Bench hookup, before the + and − pads are soldered
+
+Same three signal wires and resistors. Only the power wires differ:
+
+| ESP32 board | Wio-E5 mini |
+|---|---|
+| 3V3 | 3V3 pin |
+| G | GND pin (either one) |
+
+- Leave the Wio's 5V pin, + pad and USB-C unconnected, so the ESP32 board is its only supply.
+- Check: the Wio's 3V3 pin reads 3.2 to 3.4 V. Skip the + pad check further down.
+- When you solder the + and − pads for the final build, remove the 3V3 wire.
+
 ## Leave alone
 
 - **Wio 5V pin:** don't connect it. It also powers the Wio's USB chip (CP2102N), whose output drives the same RX line through 20 Ω and would block the ESP32. The + pad powers only the radio side.
-- **Wio 3V3 pin:** an output. Don't feed it.
+- **Wio 3V3 pin:** leave open in the final build. It's used only for the bench hookup below.
 - **Wio RX1, TX1, RX2, TX2:** different serial ports. The AT firmware uses the pins marked plain RX and TX.
 - **Wio USB-C:** empty in normal use. See below.
 - **ESP32 TX and RX (GPIO16, 17):** they print the ESP32's boot messages, which the Wio would take as commands. They stay free for flashing and logs over USB.
