@@ -2,7 +2,7 @@
 
 Get a Home Assistant notification when the mail carrier opens the mailbox door or the package door of a roadside mailbox hut, about 1/4 mile from the house through forest.
 
-> Status: **work in progress.** Radio range is proven, the programming chain works and the low-power board mod is done, with a measured sleep current of 1.4 µA. Next: the mailbox firmware.
+> Status: **work in progress.** Radio range is proven, the programming chain works and the low-power board mod is done, with a measured sleep current of 1.4 µA. The mailbox firmware runs on the real board, and the house firmware is written but not yet tried on hardware.
 
 ## How it works
 
@@ -57,7 +57,7 @@ See [docs/BUILD-GUIDE.md](docs/BUILD-GUIDE.md) for the board mod and every step 
 | `Wio firmware/blink-test/` | Tiny bare-metal LED blink used to prove the SWD flashing chain |
 | `Wio firmware/sleep-test/` | Sleep-current test (Stop2 forever) for measuring battery draw |
 | `Wio firmware/mailbox/` | Package hut firmware, with flashing and test steps in its README |
-| `ESP32 firmware/` | House Zigbee firmware (coming) |
+| `ESP32 firmware/house-receiver/` | House receiver firmware and its Home Assistant device file, with flashing and pairing steps in its README |
 
 ## Range results so far
 

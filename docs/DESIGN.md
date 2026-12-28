@@ -171,7 +171,7 @@ Every packet ends with a 4-byte AES-CMAC signature using a shared key. A packet 
 
 **After a reboot or battery change:** the sequence number restarts. When the house receives a boot message (type 4), it clears its duplicate check.
 
-**Replays:** the signature blocks forged packets, not replayed real ones. That's limited because the mailbox only accepts an ack for the message it just sent, and the house ignores old sequence numbers. The worst case is a stale config or event, which is acceptable here.
+**Replays:** the signature blocks forged packets, not replayed real ones. That's limited because the mailbox only accepts an ack for the message it just sent, and the house ignores a repeat of the last message. The worst case is a stale config or event, which is acceptable here.
 
 ### What the house firmware must do
 
@@ -192,6 +192,26 @@ Every packet ends with a 4-byte AES-CMAC signature using a shared key. A packet 
   3. A reset leaves test mode, so set it all up again: `AT+MODE=TEST`, the `RFCFG` line, then `AT+TEST=RXLRPKT`.
   4. Send a check command every few minutes when idle, then `AT+TEST=RXLRPKT` again, so a stuck Wio is found before a message arrives.
   5. The mailbox's first round of tries lasts about 15 s, so finish the reset and setup well within that.
+
+**Details settled while writing the house firmware (December 2026):**
+- **Repeats and door states:** a repeat never raises a second event, but the door states in it are still used, because they're newer.
+- **"Mailbox online"** goes off when nothing is heard for the check-in interval plus 2 hours, which is 26 h by default. With check-ins off, it never goes off.
+- **Missed messages** counts gaps in the numbering. Messages the hut dropped because a newer one replaced them count too.
+- **Settings and sweeps:** settings never go out in the answer to a sweep message. They wait for the next one.
+- **Limits:** times are 0 to 240, power −9 to 22 dBm, retries 0 to 15, SF 7 to 12. Lowering the max power below the starting power lowers both.
+- **First start:** the config version starts at a random number, so an erased house can't match the number the hut already has. The hut gets the house's settings at its first message.
+- **Auto-power:** aims for an SNR 10 dB above the least the SF can decode, using the weakest of the last 8 messages.
+  - It raises the power after 3 messages and lowers it only after 8.
+  - Changes under 3 dB are skipped, and it never goes below 0 dBm, the lowest power tested in the range sweep.
+  - Each change costs the hut one extra "config applied" message.
+- **Auto-SF** (off by default): picks the fastest of SF7 to SF10 that has the same 10 dB to spare at 14 dBm, or at the starting power if auto-power is off. If the hut falls back to SF9, it stays on SF9 until 8 more messages have been heard.
+- **Stuck Wio:** a command has 0.5 s to be answered, is tried once more, and then the Wio is reset. It's never reset during a transmission, unless the ESP32 itself restarts. An idle Wio is checked every 5 minutes.
+- **Zigbee:**
+  - One custom cluster, 0xFC10, holds everything. Only the custom quirk (`mailbox_hut.py`) makes it readable in ZHA.
+  - Changes are sent at once. Everything is sent again every 10 minutes and after a failed send, in case Home Assistant was down.
+  - Log lines go out half a second apart, so Home Assistant records each one. Up to 32 wait while Zigbee is down, then the oldest is dropped.
+- **Restarts:** has mail, has packages, settings, counters and the last message number are saved after every message. If the firmware hangs for 15 s, it restarts itself.
+- **Not built yet:** "Mail last collected" and "packages last collected" times, and updates over Zigbee. The flash layout already has room for updates.
 
 [`wio-house-sim.ps1`](../Wio%20test%20scripts%20for%20stock%20firmware/wio-house-sim.ps1) does all of this from a PC except changing SF for normal messages and recovering a stuck Wio.
 

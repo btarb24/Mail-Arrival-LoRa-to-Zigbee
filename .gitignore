@@ -19,6 +19,7 @@ Release/
 
 # ESP-IDF
 managed_components/
+sdkconfig
 sdkconfig.old
 
 # Note: *.bin and *.hex are deliberately NOT ignored.
