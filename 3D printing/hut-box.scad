@@ -22,6 +22,8 @@ lid_gap = 0.2;
 m3_pilot = 2.7;
 // Clearance hole for M3
 m3_clear = 3.4;
+// Lid countersink width, for M3 flat-head (90 degree) screws. 0 = plain holes
+lid_csk_d = 6.5;
 
 /* [Perfboard and Wio] */
 board_len = 90.3;
@@ -127,10 +129,11 @@ wall_a = buz_cx - buz_side - light_wall; // light wall, LED side
 wall_b = buz_cx + buz_side;              // light wall, board side
 buz_yb = buz_front + buz_h;              // back face of the speaker PCB
 wall_c = buz_yb + buz_back;              // light wall, battery side
-batt_cx = buz_cx;
 batt_y = wall_c + light_wall + 0.6;
 board_x = wall_b + light_wall + 1;       // perfboard, row 1 end
 row1 = board_x + (board_len - 27*P)/2;
+rear_boss_x = board_x - 0.9 - boss/2;    // middle rear lid screw, in the gap beside the perfboard
+batt_cx = rear_boss_x - boss/2 - 0.8 - batt_w/2;
 W = board_x + board_len + 0.7 + boss;    // inside width
 H = floor_t + inside_h;                  // top of base walls
 mid = (H + lid_t)/2;                     // middle of the closed case
@@ -152,6 +155,10 @@ key_y = D/2;
 key_x1 = 9;                              // resting position of one screw
 posts = [for (x=[rx(1)-post_out, rx(28)+post_out], c=[2,16]) [x, cy(c)]];
 bosses = [[boss/2-.1,boss/2-.1],[W-boss/2+.1,boss/2-.1],[boss/2-.1,D-boss/2+.1],[W-boss/2+.1,D-boss/2+.1]];
+// Middle lid screws, hung from the long walls: [x, screw centre from wall, reach from wall, rear?]
+// The front one is shallower because the perfboard passes in front of it.
+mid_bosses = [[W/2,2.5,5.2,false],[rear_boss_x,boss/2-.1,boss,true]];
+lid_screws = concat(bosses, [for (m=mid_bosses) [m[0], m[3] ? D-m[1] : m[1]]]);
 batt_holes = [for (s=[-1,1]) [batt_cx, batt_y + batt_len/2 + s*batt_hole_spacing/2]];
 echo(str("Outside size: ", W+2*wall, " wide x ", D+2*wall, " deep x ", H+lid_t, " tall"));
 echo(str("Case middle ", mid, ", antenna centre ", sma_h, ", USB centre ", usb_z));
@@ -162,6 +169,9 @@ module rbox(x0,y0,x1,y1,z0,z1,r) translate([0,0,z0]) linear_extrude(z1-z0)
   translate([x0+r,y0+r]) offset(r) square([x1-x0-2*r,y1-y0-2*r]);
 module ybar(x,z,d,y0,y1) translate([x,y0,z]) rotate([-90,0,0]) cylinder(d=d,h=y1-y0);
 
+// Post for a middle lid screw. The 45 degree underside prints without supports.
+module mid_boss(m) translate([m[0],m[3]?D:0,0]) mirror([0,m[3]?1:0,0]) translate([-boss/2,0,0]) rotate([90,0,90])
+  linear_extrude(boss) polygon([[-1,H],[m[2],H],[m[2],H-10.5],[0,H-10.5-m[2]],[-1,H-10.5-m[2]]]);
 module keypocket(x) {                    // solid shell around a keyhole
   translate([x-key_slot/2-2.4-key_head/4, key_y-key_head/2-1.6, 0])
     cube([key_travel+key_head+key_slot/2+3.0, key_head+3.2, floor_t+key_head_h+1.6]);
@@ -230,6 +240,7 @@ module base() difference() {
       translate([sx>0?0:-boss/2, -boss/2,0]) cube([boss/2,boss,H-1]);
       translate([-boss/2, sy>0?0:-boss/2,0]) cube([boss,boss/2,H-1]);
     }
+    for (m=mid_bosses) mid_boss(m);
     for (p=posts) translate([p[0],p[1],1]) { cylinder(d=post_d,h=bf-1); translate([0,0,floor_t-1]) cylinder(d1=12,d2=post_d,h=4); }
     for (p=batt_holes) translate([p[0],p[1],1]) cylinder(d=9,h=floor_t+batt_pad_h-1);
     for (s=[-1,1]) translate([batt_cx-6, batt_y+batt_len/2+s*(batt_len/2-2.5)-1.2,1]) cube([12,2.4,floor_t+batt_pad_h-1]);
@@ -241,7 +252,7 @@ module base() difference() {
     keypocket(key_x1); keypocket(key_x1+key_spacing);
   }
   openings(); sma_recess();
-  for (p=bosses) translate([p[0],p[1],H-10]) cylinder(d=m3_pilot,h=11);
+  for (p=lid_screws) translate([p[0],p[1],H-10]) cylinder(d=m3_pilot,h=11);
   for (p=posts) translate([p[0],p[1],bf-9]) cylinder(d=m3_pilot,h=10);
   for (p=batt_holes) translate([p[0],p[1],1]) cylinder(d=m3_pilot,h=30);
   keycut(key_x1); keycut(key_x1+key_spacing);
@@ -264,6 +275,7 @@ module lid() difference() {
       rbox(lid_gap,lid_gap,W-lid_gap,D-lid_gap,H-2.2,H+0.5,0.8);
       rbox(1.6,1.6,W-1.6,D-1.6,H-3,H,0.5);
       for (p=bosses) translate([p[0]-boss/2-.4,p[1]-boss/2-.4,H-5]) cube([boss+.8,boss+.8,5]);
+      for (m=mid_bosses) translate([m[0]-boss/2-.4, m[3]?D-m[2]-.4:-1, H-5]) cube([boss+.8,m[2]+1.4,5]);
       for (x=[wall_a,wall_b]) translate([x-0.4,-1,H-5]) cube([light_wall+.8,4,5]);
     }
     // tongues that close the rear notches, with a wider backing inside
@@ -279,7 +291,10 @@ module lid() difference() {
       sma_recess();
     }
   }
-  for (p=bosses) translate([p[0],p[1],H-5]) cylinder(d=m3_clear,h=20);
+  for (p=lid_screws) translate([p[0],p[1],H-5]) cylinder(d=m3_clear,h=20);
+  // 90 degree countersinks, carried on past the top face for a clean cut
+  if (lid_csk_d > m3_clear) let (dep=(lid_csk_d-m3_clear)/2) for (p=lid_screws)
+    translate([p[0],p[1],H+lid_t-dep]) cylinder(d1=m3_clear,d2=lid_csk_d+1,h=dep+0.5);
 }
 
 module template() {
