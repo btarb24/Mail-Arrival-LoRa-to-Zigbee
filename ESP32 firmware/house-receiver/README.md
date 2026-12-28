@@ -10,15 +10,15 @@ In PowerShell, with Python installed:
 
 ```
 pip install esptool
-python -m esptool --chip esp32c6 --port COM5 write-flash 0x0 house-receiver-full.bin
+python -m esptool --chip esp32c6 --port COM5 write_flash 0x0 house-receiver-full.bin
 ```
 
-Change `COM5` to your port. If it can't connect, hold BOOT, tap RESET, release BOOT, and try again.
+Change `COM5` to your port. `write_flash` works in esptool 4 and 5. If it can't connect, hold BOOT, tap RESET, release BOOT, and try again.
 
 **For later updates, use the app file instead.** It keeps the key, the settings and the Zigbee pairing. The full file erases the first two:
 
 ```
-python -m esptool --chip esp32c6 --port COM5 write-flash 0x20000 house-receiver-app.bin
+python -m esptool --chip esp32c6 --port COM5 write_flash 0x20000 house-receiver-app.bin
 ```
 
 ## 2. Give it the key
