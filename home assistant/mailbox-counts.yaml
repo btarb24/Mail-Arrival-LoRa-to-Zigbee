@@ -1,0 +1,78 @@
+# Counts door openings since "collected" was last pressed, and remembers when a door
+# was left open (abandoned).
+# Add to configuration.yaml. If it already has a "template:" line, leave that line
+# out here and paste the rest under the existing one.
+template:
+  - triggers:
+      - trigger: state
+        entity_id: sensor.attic_mailbox_last_event
+        to: "Mail door opened"
+        not_from: ["unknown", "unavailable"]
+        id: mail_opened
+      - trigger: state
+        entity_id: sensor.attic_mailbox_last_event
+        to: "Package door opened"
+        not_from: ["unknown", "unavailable"]
+        id: package_opened
+      - trigger: state
+        entity_id: binary_sensor.attic_mailbox_has_mail
+        to: "off"
+        id: mail_collected
+      - trigger: state
+        entity_id: binary_sensor.attic_mailbox_has_packages
+        to: "off"
+        id: packages_collected
+      - trigger: state
+        entity_id: sensor.attic_mailbox_last_event
+        to: "Mail door left open"
+        not_from: ["unknown", "unavailable"]
+        id: mail_abandoned
+      - trigger: state
+        entity_id: sensor.attic_mailbox_last_event
+        to: "Mail collected"
+        not_from: ["unknown", "unavailable"]
+        id: mail_attended
+      - trigger: state
+        entity_id: sensor.attic_mailbox_last_event
+        to: "Package door left open"
+        not_from: ["unknown", "unavailable"]
+        id: package_abandoned
+      - trigger: state
+        entity_id: sensor.attic_mailbox_last_event
+        to: "Packages collected"
+        not_from: ["unknown", "unavailable"]
+        id: package_attended
+      - trigger: state
+        entity_id: binary_sensor.attic_mailbox_mail_door
+        to: "off"
+        id: mail_closed
+      - trigger: state
+        entity_id: binary_sensor.attic_mailbox_package_door
+        to: "off"
+        id: package_closed
+    sensor:
+      - name: Mailbox mail count
+        unique_id: mailbox_mail_count
+        icon: mdi:counter
+        state: >
+          {% set n = this.state | int(0) %}
+          {{ 0 if trigger.id == 'mail_collected' else n + 1 if trigger.id == 'mail_opened' else n }}
+      - name: Mailbox package count
+        unique_id: mailbox_package_count
+        icon: mdi:counter
+        state: >
+          {% set n = this.state | int(0) %}
+          {{ 0 if trigger.id == 'packages_collected' else n + 1 if trigger.id == 'package_opened' else n }}
+    binary_sensor:
+      - name: Mailbox mail door abandoned
+        unique_id: mailbox_mail_door_abandoned
+        state: >
+          {{ true if trigger.id == 'mail_abandoned'
+             else false if trigger.id in ['mail_opened', 'mail_attended', 'mail_closed']
+             else this.state == 'on' }}
+      - name: Mailbox package door abandoned
+        unique_id: mailbox_package_door_abandoned
+        state: >
+          {{ true if trigger.id == 'package_abandoned'
+             else false if trigger.id in ['package_opened', 'package_attended', 'package_closed']
+             else this.state == 'on' }}

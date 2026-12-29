@@ -1,0 +1,92 @@
+type: custom:button-card
+show_name: false
+show_icon: false
+show_state: false
+tap_action:
+  action: none
+hold_action:
+  action: none
+triggers_update:
+  - binary_sensor.attic_mailbox_has_mail
+  - binary_sensor.attic_mailbox_mail_door
+  - binary_sensor.mailbox_mail_door_abandoned
+  - sensor.mailbox_mail_count
+  - binary_sensor.attic_mailbox_has_packages
+  - binary_sensor.attic_mailbox_package_door
+  - binary_sensor.mailbox_package_door_abandoned
+  - sensor.mailbox_package_count
+variables:
+  waiting: |
+    [[[
+      return (has, count, full, empty) => {
+        const s = states[has]?.state;
+        if (s === 'on') {
+          // At least 1, in case Home Assistant was down when the door opened
+          const n = Math.max(1, parseInt(states[count]?.state) || 0);
+          return `<ha-icon icon="${full}" style="width: 28px; height: 28px; --mdc-icon-size: 28px; color: var(--primary-color)"></ha-icon><b>${n}</b>`;
+        }
+        if (s === 'off') return `<ha-icon icon="${empty}" style="width: 28px; height: 28px; --mdc-icon-size: 28px; color: var(--disabled-text-color)"></ha-icon>`;
+        return '?';
+      };
+    ]]]
+  door: |
+    [[[
+      return (id, abandonedId) => {
+        const s = states[id]?.state;
+        const show = (icon, iconColor, text, textColor) => `<span style="color: ${textColor}">${text}</span><ha-icon icon="${icon}" style="width: 28px; height: 28px; --mdc-icon-size: 28px; color: ${iconColor}"></ha-icon>`;
+        if (s === 'off') return show('mdi:door-closed', 'var(--success-color)', 'Closed', 'white');
+        if (s !== 'on') return '?';
+        if (states[abandonedId]?.state === 'on') return show('mdi:door-open', 'var(--error-color)', 'Abandoned', 'var(--error-color)');
+        return show('mdi:door-open', 'var(--orange-color, #ff9800)', 'Open', 'white');
+      };
+    ]]]
+custom_fields:
+  mail_name: Mailbox
+  mail_waiting: >
+    [[[ return variables.waiting('binary_sensor.attic_mailbox_has_mail',
+    'sensor.mailbox_mail_count', 'mdi:email', 'mdi:email-outline'); ]]]
+  mail_door: |
+    [[[ return variables.door('binary_sensor.attic_mailbox_mail_door', 'binary_sensor.mailbox_mail_door_abandoned'); ]]]
+  hut_name: Package hut
+  hut_waiting: >
+    [[[ return variables.waiting('binary_sensor.attic_mailbox_has_packages',
+    'sensor.mailbox_package_count', 'mdi:package-variant-closed',
+    'mdi:package-variant'); ]]]
+  hut_door: |
+    [[[ return variables.door('binary_sensor.attic_mailbox_package_door', 'binary_sensor.mailbox_package_door_abandoned'); ]]]
+styles:
+  card:
+    - padding: 12px 16px
+    - cursor: default
+    - font-size: 16px
+  grid:
+    - grid-template-areas: '"mail_name mail_waiting mail_door" "hut_name hut_waiting hut_door"'
+    - grid-template-columns: 1.2fr 0.8fr 1.2fr
+    - grid-template-rows: auto auto
+    - row-gap: 12px
+    - align-items: center
+  custom_fields:
+    mail_name:
+      - justify-self: start
+    mail_waiting:
+      - display: flex
+      - align-items: center
+      - gap: 8px
+      - justify-self: start
+    mail_door:
+      - display: flex
+      - align-items: center
+      - gap: 8px
+      - justify-self: end
+    hut_name:
+      - justify-self: start
+    hut_waiting:
+      - display: flex
+      - align-items: center
+      - gap: 8px
+      - justify-self: start
+    hut_door:
+      - display: flex
+      - align-items: center
+      - gap: 8px
+      - justify-self: end
